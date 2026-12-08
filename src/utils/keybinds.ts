@@ -114,3 +114,29 @@ export const getHotkey = (event: KeyboardEvent): string | undefined => {
     const key = normalizeHotkey(getKeyboardKey(event));
     return key === '' ? undefined : key;
 };
+
+export const maxKeybindCount = 200;
+
+export const validateKeybindPayload = (
+    value: unknown
+): Keybind[] | undefined => {
+    if (!Array.isArray(value) || value.length > maxKeybindCount) {
+        return undefined;
+    }
+    const parsed = parseKeybinds(JSON.stringify(value));
+    if (
+        parsed.length !== value.length ||
+        parsed.some(
+            (binding) =>
+                binding.id === '' ||
+                binding.id.length > 128 ||
+                binding.target.length > 512 ||
+                (binding.target !== '' &&
+                    binding.target !== 'command:quick-launch' &&
+                    !/^(bookmark|folder):.+$/.test(binding.target))
+        )
+    ) {
+        return undefined;
+    }
+    return parsed;
+};

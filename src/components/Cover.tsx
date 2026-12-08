@@ -11,6 +11,7 @@ import { useTime } from '@/hooks/useTime';
 import { timeZoneStorageKey } from '@/hooks/useTimeZone';
 import type { AqiData, WeatherData } from '@/types/environment';
 import type { InitialAppPreferences } from '@/types/preferences';
+import { AccountKeybindProvider } from './AccountKeybindProvider';
 import { Mountains } from './Mountains';
 import { SearchSuggestions } from './SearchSuggestions';
 
@@ -51,7 +52,7 @@ const timeBootstrapScript = `
             } catch {}
             clock.textContent = new Date().toLocaleTimeString('en-US', {
                 hour: '2-digit',
-                hour12: false,
+                hourCycle: 'h23',
                 minute: '2-digit',
                 timeZone: timeZone,
             });
@@ -86,6 +87,7 @@ const CoverContent: React.FC<CoverContentProps> = ({
     const [isLinkPanelLocked, setIsLinkPanelLocked] = useState(false);
     const {
         blockedTabLaunch,
+        recordBlockedTabOpened,
         clearSearch,
         clearBlockedTabLaunch,
         executeSlashCommand,
@@ -225,18 +227,19 @@ const CoverContent: React.FC<CoverContentProps> = ({
                         </button>
                     </div>
                     <div className='quick-launch-fallback-links'>
-                        {blockedTabLaunch.bookmarks.map(
-                            ({ id, title, url }) => (
-                                <a
-                                    key={id}
-                                    href={url}
-                                    target='_blank'
-                                    rel='noopener noreferrer'
-                                >
-                                    {title}
-                                </a>
-                            )
-                        )}
+                        {blockedTabLaunch.bookmarks.map((bookmark) => (
+                            <a
+                                key={bookmark.id}
+                                href={bookmark.url}
+                                onClick={() => {
+                                    recordBlockedTabOpened(bookmark);
+                                }}
+                                target='_blank'
+                                rel='noopener noreferrer'
+                            >
+                                {bookmark.title}
+                            </a>
+                        ))}
                     </div>
                 </div>
             )}
@@ -279,11 +282,13 @@ const CoverWithRemoteBookmarks: React.FC<CoverProps> = (props) => {
     });
 
     return (
-        <CoverContent
-            {...props}
-            bookmarkControls={bookmarkControls}
-            accountId={userId}
-        />
+        <AccountKeybindProvider accountId={userId} isLoaded={isLoaded}>
+            <CoverContent
+                {...props}
+                bookmarkControls={bookmarkControls}
+                accountId={userId}
+            />
+        </AccountKeybindProvider>
     );
 };
 

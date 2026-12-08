@@ -39,6 +39,20 @@ export interface Database {
                     version?: number;
                 };
             };
+            user_keybinds: {
+                Insert: {
+                    user_id: string;
+                    keybinds: Json;
+                    updated_at?: string;
+                };
+                Relationships: [];
+                Row: { user_id: string; keybinds: Json; updated_at: string };
+                Update: {
+                    user_id?: string;
+                    keybinds?: Json;
+                    updated_at?: string;
+                };
+            };
             user_wallpapers: {
                 Insert: {
                     content_type: string;

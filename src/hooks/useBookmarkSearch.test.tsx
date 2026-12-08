@@ -12,6 +12,7 @@ import { useBookmarkSearch } from './useBookmarkSearch';
 test('search respects native controls and handles Zhuyin hotkeys, folder keybinds and slash commands', async () => {
     const browser = new Window({ url: 'https://example.com' });
     const opened: string[] = [];
+    let openSucceeds = false;
     let isCompactViewport = false;
     const bindings = {
         window: browser,
@@ -27,7 +28,7 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         cancelAnimationFrame: () => undefined,
         open: (url: string) => {
             opened.push(url);
-            return undefined;
+            return openSucceeds ? { opener: undefined } : undefined;
         },
         IS_REACT_ACT_ENVIRONMENT: true,
     };
@@ -56,6 +57,7 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         type: 'link' as const,
         url: 'https://github.com',
         feed: true,
+        dailyResetTime: '',
     };
     const nestedBookmark = {
         id: 'nested-link',
@@ -265,6 +267,15 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         await press(document.body, { key: 'e' });
         expect(opened).toHaveLength(7);
         expect(search.blockedTabLaunch).toBeUndefined();
+
+        // Opting an ordinary bookmark into a daily limit does not affect folder shortcuts.
+        feed.dailyResetTime = '16:00';
+        openSucceeds = true;
+        await press(document.body, { key: 'f' });
+        await press(document.body, { key: 'f' });
+        expect(opened.slice(7)).toEqual([feed.url]);
+        await press(document.body, { key: 'w' });
+        expect(opened.slice(8)).toEqual([feed.url, nestedBookmark.url]);
     } finally {
         await act(async () => {
             root.unmount();

@@ -21,7 +21,16 @@ export const KeybindSettingsSection = ({
     onOpenDropdownChange: (id: string | undefined) => void;
 }): ReactElement => {
     const { t } = useLocale();
-    const { keybinds, saveKeybinds } = useKeybinds();
+    const {
+        keybinds,
+        saveKeybinds,
+        canEdit,
+        isLoading,
+        isSaving,
+        syncError,
+        retry,
+        browserKeybinds,
+    } = useKeybinds();
     const addButtonRef = useRef<HTMLButtonElement>(null);
     const pendingKeybindRef = useRef<string | undefined>(undefined);
     useEffect(() => {
@@ -29,7 +38,9 @@ export const KeybindSettingsSection = ({
         if (id && keybinds.some((binding) => binding.id === id)) {
             pendingKeybindRef.current = undefined;
             document
-                .querySelector<HTMLButtonElement>(`[id="keybind-action-${id}"]`)
+                .querySelector<HTMLButtonElement>(
+                    `#${CSS.escape(`keybind-action-${id}`)}`
+                )
                 ?.focus();
         }
     }, [keybinds]);
@@ -82,6 +93,7 @@ export const KeybindSettingsSection = ({
     const addButton = (
         <button
             ref={addButtonRef}
+            disabled={!canEdit}
             className='bookmark-workspace-primary-button'
             type='button'
             onClick={() => {
@@ -114,11 +126,28 @@ export const KeybindSettingsSection = ({
                     {keybinds.length === 0 ? (
                         <>
                             <Keyboard aria-hidden />
-                            <strong>{t.keybindsEmptyTitle}</strong>
+                            <strong>
+                                {isLoading
+                                    ? t.keybindLoading
+                                    : t.keybindsEmptyTitle}
+                            </strong>
                             <p className='settings-row-description'>
                                 {t.keybindsEmpty}
                             </p>
                             {addButton}
+                            {canEdit &&
+                                browserKeybinds &&
+                                browserKeybinds.length > 0 && (
+                                    <button
+                                        type='button'
+                                        className='bookmark-workspace-secondary-button'
+                                        onClick={() => {
+                                            save(browserKeybinds);
+                                        }}
+                                    >
+                                        {t.importBrowserKeybinds}
+                                    </button>
+                                )}
                         </>
                     ) : undefined}
                     {keybinds.map((binding, index) => {
@@ -146,6 +175,7 @@ export const KeybindSettingsSection = ({
                                         {t.keybindAction} {index + 1}
                                     </span>
                                     <SettingsDropdown
+                                        disabled={!canEdit}
                                         searchLabel={t.keybindSearchAction}
                                         id={`keybind-action-${binding.id}`}
                                         labelledBy={`keybind-action-${binding.id}-label`}
@@ -180,6 +210,7 @@ export const KeybindSettingsSection = ({
                                     <input
                                         className='settings-select settings-hotkey-input'
                                         type='text'
+                                        disabled={!canEdit}
                                         value={binding.key.toUpperCase()}
                                         maxLength={1}
                                         autoComplete='off'
@@ -228,6 +259,7 @@ export const KeybindSettingsSection = ({
                                 </label>
                                 <button
                                     className='bookmark-workspace-icon-button settings-keybind-remove'
+                                    disabled={!canEdit}
                                     type='button'
                                     aria-label={`${t.removeKeybind} ${index + 1}`}
                                     onClick={() => {
@@ -244,7 +276,7 @@ export const KeybindSettingsSection = ({
                                             const target =
                                                 next && next.id !== binding.id
                                                     ? document.querySelector<HTMLButtonElement>(
-                                                          `[id="keybind-action-${next.id}"]`
+                                                          `#${CSS.escape(`keybind-action-${next.id}`)}`
                                                       )
                                                     : addButtonRef.current;
                                             target?.focus();
@@ -266,6 +298,20 @@ export const KeybindSettingsSection = ({
                         );
                     })}
                 </div>
+                {syncError && (
+                    <div role='alert' className='settings-keybind-sync-error'>
+                        <p className='bookmark-manager-error'>
+                            {t.keybindSyncFailed}
+                        </p>
+                        <button
+                            className='bookmark-workspace-secondary-button'
+                            type='button'
+                            onClick={retry}
+                        >
+                            {t.retryKeybindSync}
+                        </button>
+                    </div>
+                )}
                 {error && error.id === undefined ? (
                     <p
                         id='keybind-error'
@@ -277,7 +323,17 @@ export const KeybindSettingsSection = ({
                 ) : undefined}
             </div>
             {keybinds.length > 0 && (
-                <div className='settings-keybind-footer'>{addButton}</div>
+                <div className='settings-keybind-footer'>
+                    {addButton}
+                    {isSaving && (
+                        <span
+                            role='status'
+                            className='settings-row-description'
+                        >
+                            {t.keybindSaving}
+                        </span>
+                    )}
+                </div>
             )}
         </section>
     );
