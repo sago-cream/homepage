@@ -12,6 +12,7 @@ import type React from 'react';
 import { useKeybinds } from '@/hooks/useKeybinds';
 import type { BookmarkCategoryData, BookmarkLinkData } from '@/types/bookmarks';
 import { getBookmarkLinks } from '@/utils/bookmarks';
+import { getDailyLaunchWindow, isDailyResetTime } from '@/utils/dailyLaunch';
 import { getHotkey, getKeybindFolders } from '@/utils/keybinds';
 import { getKeyboardKey } from '@/utils/keyboard';
 import { getQuickLaunchBookmarks } from '@/utils/quickLaunch';
@@ -44,9 +45,6 @@ const openBookmarkTab = (bookmark: BookmarkLinkData): boolean => {
 };
 
 const defaultMotionTrackingMs = 2000;
-const quickLaunchWindowOffsetHours = 8;
-const quickLaunchWindowStartHour = 16;
-const supercellStoreOpenedWindowKey = 'homepage.supercellStoreOpenedWindow';
 
 const getSearchKeySequenceInput = (
     e: React.KeyboardEvent<HTMLInputElement>
@@ -63,48 +61,49 @@ const getSearchKeySequenceInput = (
     return undefined;
 };
 
-const getQuickLaunchWindowKey = (date = new Date()): string => {
-    const shiftedTimestamp =
-        date.getTime() +
-        (quickLaunchWindowOffsetHours - quickLaunchWindowStartHour) *
-            60 *
-            60 *
-            1000;
-    const shiftedDate = new Date(shiftedTimestamp);
-
-    return shiftedDate.toISOString().slice(0, 10);
-};
+const dailyLaunchKey = (bookmark: BookmarkLinkData, scope: string): string =>
+    `homepage.dailyLaunch.${scope}.${bookmark.id}`;
 
 const shouldOpenQuickLaunchLink = (
-    link: string,
-    windowKey: string
+    bookmark: BookmarkLinkData,
+    scope: string,
+    date: Date,
+    timeZone?: string
 ): boolean => {
-    if (link !== 'Supercell Store') {
+    if (!isDailyResetTime(bookmark.dailyResetTime)) {
         return true;
     }
-
     try {
+        const saved = globalThis.localStorage.getItem(
+            dailyLaunchKey(bookmark, scope)
+        );
+        const openedAt = saved ? new Date(saved) : undefined;
         return (
-            globalThis.localStorage.getItem(supercellStoreOpenedWindowKey) !==
-            windowKey
+            openedAt === undefined ||
+            !Number.isFinite(openedAt.getTime()) ||
+            getDailyLaunchWindow(openedAt, bookmark.dailyResetTime, timeZone) <
+                getDailyLaunchWindow(date, bookmark.dailyResetTime, timeZone)
         );
     } catch {
         return true;
     }
 };
 
-const recordOpenedQuickLaunchLink = (link: string, windowKey: string): void => {
-    if (link !== 'Supercell Store') {
+const recordOpenedQuickLaunchLink = (
+    bookmark: BookmarkLinkData,
+    scope: string,
+    date: Date
+): void => {
+    if (!isDailyResetTime(bookmark.dailyResetTime)) {
         return;
     }
-
     try {
         globalThis.localStorage.setItem(
-            supercellStoreOpenedWindowKey,
-            windowKey
+            dailyLaunchKey(bookmark, scope),
+            date.toISOString()
         );
     } catch {
-        // Ignore private-mode or storage permission failures.
+        // Ignore inaccessible browser storage.
     }
 };
 
@@ -136,9 +135,12 @@ const getElementMotionDuration = (element: HTMLElement): number => {
 
 export const useBookmarkSearch = (
     bookmarkTree: readonly BookmarkCategoryData[],
-    bookmarksLoading = false
+    bookmarksLoading = false,
+    scope = 'guest',
+    timeZone?: string
 ): {
     blockedTabLaunch: BlockedTabLaunch | undefined;
+    recordBlockedTabOpened: (bookmark: BookmarkLinkData) => void;
     clearSearch: () => void;
     clearBlockedTabLaunch: () => void;
     executeSlashCommand: (command: SlashCommandItem) => void;
@@ -170,7 +172,7 @@ export const useBookmarkSearch = (
     selectedSearchResult: LinkItem | undefined;
     trimmedSearchValue: string;
 } => {
-    const { keybinds } = useKeybinds();
+    const { keybinds, isLoading: keybindsLoading } = useKeybinds();
     const inputRef = useRef<HTMLInputElement>(null);
     const searchFormRef = useRef<HTMLFormElement>(null);
     const searchRef = useRef<HTMLDivElement>(null);
@@ -249,21 +251,22 @@ export const useBookmarkSearch = (
 
     const executeQuickLaunchCommand = useCallback(() => {
         const nextBlockedLinks: BookmarkLinkData[] = [];
-        const windowKey = getQuickLaunchWindowKey();
+        const date = new Date();
+        let opened = false;
 
         for (const bookmark of getQuickLaunchBookmarks(bookmarkTree)) {
-            const link = bookmark.title;
-            if (!shouldOpenQuickLaunchLink(link, windowKey)) {
+            if (!shouldOpenQuickLaunchLink(bookmark, scope, date, timeZone)) {
                 continue;
             }
             if (openBookmarkTab(bookmark)) {
-                recordOpenedQuickLaunchLink(link, windowKey);
+                opened = true;
+                recordOpenedQuickLaunchLink(bookmark, scope, date);
             } else {
                 nextBlockedLinks.push(bookmark);
             }
         }
 
-        if (nextBlockedLinks.length === 0) {
+        if (opened && nextBlockedLinks.length === 0) {
             globalThis.requestAnimationFrame(() => {
                 Reflect.apply(globalThis.close, globalThis, []);
             });
@@ -274,7 +277,7 @@ export const useBookmarkSearch = (
                 ? { bookmarks: nextBlockedLinks, source: 'quick-launch' }
                 : undefined
         );
-    }, [bookmarkTree]);
+    }, [bookmarkTree, scope, timeZone]);
 
     const executeSlashCommand = useCallback(
         (_command: SlashCommandItem) => {
@@ -287,6 +290,7 @@ export const useBookmarkSearch = (
         const handleHotkey = (event: KeyboardEvent) => {
             if (
                 bookmarksLoading ||
+                keybindsLoading ||
                 globalThis.matchMedia('(width < 48rem)').matches ||
                 globalThis.document.querySelector(
                     '[role="dialog"][aria-modal="true"], dialog[open]'
@@ -341,6 +345,7 @@ export const useBookmarkSearch = (
         executeSlashCommand,
         flattenedSearchItems,
         keybinds,
+        keybindsLoading,
     ]);
 
     const updateSearchSuggestionsPosition = useCallback(() => {
@@ -698,6 +703,15 @@ export const useBookmarkSearch = (
         []
     );
 
+    const recordBlockedTabOpened = useCallback(
+        (bookmark: BookmarkLinkData) => {
+            if (blockedTabLaunch?.source === 'quick-launch') {
+                recordOpenedQuickLaunchLink(bookmark, scope, new Date());
+            }
+        },
+        [blockedTabLaunch, scope]
+    );
+
     const clearBlockedTabLaunch = useCallback(() => {
         setBlockedTabLaunch(undefined);
     }, []);
@@ -716,6 +730,7 @@ export const useBookmarkSearch = (
 
     return {
         blockedTabLaunch,
+        recordBlockedTabOpened,
         clearSearch,
         clearBlockedTabLaunch,
         executeSlashCommand,

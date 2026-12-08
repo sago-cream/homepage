@@ -5,6 +5,7 @@ import type {
     BookmarkNodeData,
     BookmarkTrashItemData,
 } from '@/types/bookmarks';
+import { isDailyResetTime } from '@/utils/dailyLaunch';
 
 const defaultCategoryName = 'Bookmarks';
 const defaultFolderName = 'Folder';
@@ -140,6 +141,9 @@ const normalizeBookmarkLink = (
         createFallbackId('bookmark', bookmarkIndex);
 
     return {
+        ...(bookmark.dailyResetTime === undefined
+            ? {}
+            : { dailyResetTime: bookmark.dailyResetTime }),
         ...(bookmark.feed === undefined ? {} : { feed: bookmark.feed }),
         ...(bookmark.feedOrder === undefined
             ? {}
@@ -235,6 +239,10 @@ const coerceBookmarkLink = (value: unknown): BookmarkLinkData | undefined => {
             : undefined;
 
     return {
+        ...(isDailyResetTime(value.dailyResetTime) ||
+        value.dailyResetTime === ''
+            ? { dailyResetTime: value.dailyResetTime }
+            : {}),
         ...(feed === undefined ? {} : { feed }),
         ...(feedOrder === undefined ? {} : { feedOrder }),
         id,
@@ -567,6 +575,8 @@ export const parseBrowserBookmarks = (html: string): BookmarkCategoryData[] => {
 
         return {
             id: `imported-link-${importedBookmarkIndex}`,
+            feed: false,
+            dailyResetTime: '',
             title,
             type: 'link',
             url,

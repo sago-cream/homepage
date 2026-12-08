@@ -25,6 +25,7 @@ export interface SettingsDropdownOption {
 interface SettingsDropdownProps {
     disabled?: boolean;
     searchLabel?: string;
+    searchEmptyLabel?: string;
     id: string;
     isOpen: boolean;
     labelledBy: string;
@@ -37,6 +38,7 @@ interface SettingsDropdownProps {
 export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
     disabled = false,
     searchLabel,
+    searchEmptyLabel,
     id,
     isOpen,
     labelledBy,
@@ -226,6 +228,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                                 <SettingsSearchOptions
                                     id={id}
                                     label={searchLabel}
+                                    emptyLabel={searchEmptyLabel}
                                     initialQuery={initialSearch}
                                     options={options}
                                     value={value}

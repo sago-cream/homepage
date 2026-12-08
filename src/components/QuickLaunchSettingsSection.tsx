@@ -10,6 +10,7 @@ import type { BookmarkLinkData } from '@/types/bookmarks';
 import {
     getQuickLaunchBookmarks,
     setQuickLaunchBookmarkIds,
+    setQuickLaunchDailyReset,
 } from '@/utils/quickLaunch';
 import { getSearchItems, getSearchResults } from '@/utils/search';
 import { BookmarkActions, BookmarkCard } from './BookmarkCard';
@@ -20,6 +21,7 @@ interface QuickLaunchBookmarkRowProps {
     index: number;
     onRemove: () => void;
     onOpen: () => void;
+    onDailyResetChange: (time: string) => void;
 }
 
 const QuickLaunchBookmarkRow: React.FC<QuickLaunchBookmarkRowProps> = ({
@@ -28,6 +30,7 @@ const QuickLaunchBookmarkRow: React.FC<QuickLaunchBookmarkRowProps> = ({
     index,
     onRemove,
     onOpen,
+    onDailyResetChange,
 }) => {
     const { locale, t } = useLocale();
     const sortable = useSortable({
@@ -66,6 +69,37 @@ const QuickLaunchBookmarkRow: React.FC<QuickLaunchBookmarkRowProps> = ({
                     delete: t.removeFromQuickLaunch,
                 }}
             />
+            <div className='settings-launch-daily'>
+                <label>
+                    <input
+                        type='checkbox'
+                        checked={Boolean(bookmark.dailyResetTime)}
+                        disabled={disabled}
+                        onChange={(event) => {
+                            onDailyResetChange(
+                                event.target.checked ? '00:00' : ''
+                            );
+                        }}
+                    />
+                    {t.quickLaunchDaily}
+                </label>
+                {bookmark.dailyResetTime && (
+                    <label>
+                        {t.quickLaunchResetTime}
+                        <input
+                            className='settings-select'
+                            type='time'
+                            disabled={disabled}
+                            value={bookmark.dailyResetTime}
+                            onChange={(event) => {
+                                if (event.target.value) {
+                                    onDailyResetChange(event.target.value);
+                                }
+                            }}
+                        />
+                    </label>
+                )}
+            </div>
         </div>
     );
 };
@@ -295,6 +329,15 @@ export const QuickLaunchSettingsSection: React.FC<
                                     index={index}
                                     onOpen={() => {
                                         onOpenBookmark(bookmark.id);
+                                    }}
+                                    onDailyResetChange={(time) => {
+                                        bookmarkControls.replaceBookmarkTree(
+                                            setQuickLaunchDailyReset(
+                                                bookmarkControls.bookmarkTree,
+                                                bookmark.id,
+                                                time
+                                            )
+                                        );
                                     }}
                                     onRemove={() => {
                                         saveQuickLaunchBookmarkIds(

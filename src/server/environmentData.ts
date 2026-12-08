@@ -2,7 +2,9 @@ import 'server-only';
 
 import type { TaiwanLocation } from '@/constants/taiwanLocations';
 import { selectCwaWeather } from '@/server/cwaWeather';
+import { fetchGlobalWeather } from '@/server/globalEnvironment';
 import type { AqiData, WeatherData } from '@/types/environment';
+import { isTaiwanCoordinates } from '@/utils/environmentLocation';
 
 type AqiRecord = Readonly<Record<string, unknown>>;
 
@@ -121,6 +123,9 @@ export const fetchWeatherByCoordinates = async (
     lon: number
 ): Promise<WeatherData | undefined> => {
     const cacheKey = getWeatherCacheKey(lat, lon);
+    if (!isTaiwanCoordinates(lat, lon)) {
+        return await fetchGlobalWeather(lat, lon);
+    }
     const apiKey = process.env.CWA_API_KEY?.trim();
 
     if (!apiKey) {

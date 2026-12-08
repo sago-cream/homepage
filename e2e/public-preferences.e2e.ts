@@ -1,0 +1,105 @@
+// eslint-disable-next-line import-x/no-extraneous-dependencies -- Playwright is only used for browser tests.
+import { expect, test } from '@playwright/test';
+
+test.use({ timezoneId: 'America/Los_Angeles' });
+
+test('new imports start with empty Quick Launch and support an optional daily reset', async ({
+    page,
+}) => {
+    await page.goto('/settings/bookmarks');
+    await page.locator('.bookmark-settings input[type="file"]').setInputFiles({
+        name: 'bookmarks.html',
+        mimeType: 'text/html',
+        buffer: Buffer.from(
+            '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Work</H3><DL><p><DT><A HREF="https://example.com/store">Supercell Store</A><DT><A HREF="https://example.com/git">GitHub</A></DL><p></DL>'
+        ),
+    });
+    await expect(
+        page
+            .locator('.bookmark-settings')
+            .getByRole('button', { name: 'Work', exact: true })
+    ).toBeVisible();
+    await page.goto('/settings/quick-launch');
+    const section = page.locator('[data-setting="quickLaunch"]');
+    await expect(section.getByText('No Quick Launch bookmarks')).toBeVisible();
+    await section.getByRole('button', { name: 'Add bookmark' }).click();
+    const dialog = page.locator('.settings-launch-dialog');
+    await dialog.getByRole('searchbox').fill('Supercell Store');
+    await dialog.getByRole('button', { name: /Supercell Store/ }).click();
+    await dialog.getByRole('searchbox').fill('GitHub');
+    await dialog.getByRole('button', { name: /GitHub/ }).click();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    const storeRow = section
+        .locator('.settings-launch-bookmark')
+        .filter({ hasText: 'Supercell Store' });
+    const daily = storeRow.getByRole('checkbox', { name: 'Once daily' });
+    await expect(daily).not.toBeChecked();
+    await daily.check();
+    const reset = storeRow.locator('input[type="time"]');
+    await reset.fill('16:00');
+    await page.reload();
+    await expect(daily).toBeChecked();
+    await expect(reset).toHaveValue('16:00');
+    await daily.uncheck();
+    await page.reload();
+    await expect(daily).not.toBeChecked();
+    await expect(reset).toHaveCount(0);
+});
+
+test('international device tracking and the timezone setting persist independently', async ({
+    page,
+    context,
+}) => {
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: 35.6762, longitude: 139.6503 });
+    await page.route('**/api/weather?*', async (route) => {
+        await route.fulfill({
+            json: { temp: 20, weatherType: 'Clear', source: 'open-meteo' },
+        });
+    });
+    await page.route('**/api/aqi?*', async (route) => {
+        await route.fulfill({
+            json: {
+                aqi: 40,
+                siteName: 'Open-Meteo / CAMS',
+                county: '',
+                status: '',
+                publishTime: '2026-12-08T04:00 UTC',
+            },
+        });
+    });
+    await page.clock.setFixedTime(new Date('2026-12-08T01:00:00Z'));
+    await page.goto('/');
+    await expect(page.locator('.title')).toHaveText('17:00');
+    await expect(page.locator('.weather-date')).toContainText('Dec 7');
+    await page.goto('/settings/preferences');
+    const timezone = page.locator('#time-zone-picker');
+    await expect(timezone).toContainText('Device time zone');
+    await timezone.click();
+    await page
+        .getByRole('combobox', { name: 'Search time zones' })
+        .fill('Taipei');
+    await page
+        .getByRole('option', { name: 'Asia/Taipei', exact: true })
+        .click();
+    await expect(timezone).toContainText('Asia/Taipei');
+    const internationalAqi = page.waitForRequest((request) =>
+        request.url().includes('/api/aqi?lat=35.68&lon=139.65')
+    );
+    await page.getByRole('button', { name: 'Track current location' }).click();
+    await internationalAqi;
+    await expect(page.locator('#location-picker')).toContainText(
+        'Current location'
+    );
+    await page.goto('/');
+    await expect(page.locator('.title')).toHaveText('09:00');
+    await expect(page.locator('.weather-date')).toContainText('Dec 8');
+    await expect
+        .poll(
+            async () =>
+                await page.evaluate(() =>
+                    localStorage.getItem('homepage_location_id')
+                )
+        )
+        .toBe('global:35.68,139.65');
+});

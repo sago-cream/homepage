@@ -9,6 +9,7 @@ import type {
 } from '@/types/bookmarks';
 import type { Database, Json } from '@/types/database';
 import { coerceBookmarkTrash, coerceBookmarkTree } from '@/utils/bookmarks';
+import { migrateQuickLaunchSelection } from '@/utils/quickLaunch';
 
 interface BookmarkData {
     categories: BookmarkCategoryData[];
@@ -50,7 +51,10 @@ export const getUserBookmarks = async (
     return data === null
         ? undefined
         : {
-              categories: validateBookmarkTree(data.categories),
+              categories:
+                  migrateQuickLaunchSelection(
+                      validateBookmarkTree(data.categories)
+                  ) ?? [],
               trash: validateBookmarkTrash(data.trash),
           };
 };

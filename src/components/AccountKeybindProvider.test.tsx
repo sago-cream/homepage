@@ -1,0 +1,148 @@
+/* eslint-disable @typescript-eslint/promise-function-async -- Controlled promises exercise asynchronous account transitions. */
+import { act } from 'react';
+import { expect, test } from 'bun:test';
+// eslint-disable-next-line import-x/no-extraneous-dependencies -- DOM runtime is used only by tests.
+import { Window } from 'happy-dom';
+import { createRoot } from 'react-dom/client';
+
+import { useKeybinds } from '@/hooks/useKeybinds';
+import { keybindStorageKey } from '@/utils/keybinds';
+import type { Keybind } from '@/utils/keybinds';
+import { AccountKeybindProvider } from './AccountKeybindProvider';
+
+const binding = (id: string, key: string): Keybind => ({
+    id,
+    key,
+    target: 'command:quick-launch',
+});
+
+test('account keybinds synchronize, serialize saves and never switch into guest or another account', async () => {
+    const browser = new Window({ url: 'https://example.com' });
+    const bindings = {
+        window: browser,
+        document: browser.document,
+        localStorage: browser.localStorage,
+        addEventListener: browser.addEventListener.bind(browser),
+        removeEventListener: browser.removeEventListener.bind(browser),
+        dispatchEvent: browser.dispatchEvent.bind(browser),
+        Event: browser.Event,
+        IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const originals = new Map(
+        Object.keys(bindings).map((key) => [
+            key,
+            Object.getOwnPropertyDescriptor(globalThis, key),
+        ])
+    );
+    for (const [key, value] of Object.entries(bindings)) {
+        Object.defineProperty(globalThis, key, { configurable: true, value });
+    }
+    const guest = binding('guest', 'g');
+    const first = binding('first', 'a');
+    const second = binding('second', 'b');
+    const updated = binding('updated', 'u');
+    browser.localStorage.setItem(keybindStorageKey, JSON.stringify([guest]));
+    const pending = Promise.withResolvers<Response>();
+    const requests: Array<{ account: string; method: string }> = [];
+    const originalFetch = globalThis.fetch;
+    let delaySave = false;
+    globalThis.fetch = ((input: string, init?: RequestInit) => {
+        const account =
+            new URL(input, 'https://example.com').searchParams.get('account') ??
+            '';
+        requests.push({ account, method: init?.method ?? 'GET' });
+        if (init?.method === 'PUT') {
+            if (delaySave) {
+                return pending.promise;
+            }
+            return Promise.resolve(
+                Response.json({
+                    keybinds: JSON.parse(
+                        typeof init.body === 'string' ? init.body : '[]'
+                    ),
+                })
+            );
+        }
+        return Promise.resolve(
+            Response.json({ keybinds: [account === 'a' ? first : second] })
+        );
+    }) as typeof fetch;
+    let controls!: ReturnType<typeof useKeybinds>;
+    const Consumer = () => {
+        controls = useKeybinds();
+        return <span />;
+    };
+    const root = createRoot(document.createElement('div'));
+    const show = async (accountId?: string, isLoaded = true) => {
+        await act(async () => {
+            root.render(
+                <AccountKeybindProvider
+                    accountId={accountId}
+                    isLoaded={isLoaded}
+                >
+                    <Consumer />
+                </AccountKeybindProvider>
+            );
+            await Promise.resolve();
+        });
+    };
+    try {
+        await show(undefined, false);
+        expect(controls.keybinds).toEqual([]);
+        expect(controls.canEdit).toBe(false);
+        await show();
+        expect(controls.keybinds).toEqual([guest]);
+
+        await show('a');
+        expect(controls.keybinds).toEqual([first]);
+        expect(controls.browserKeybinds).toEqual([guest]);
+        await act(async () => {
+            expect(controls.saveKeybinds([updated])).toBe(true);
+            await Promise.resolve();
+        });
+        expect(controls.keybinds).toEqual([updated]);
+        expect(
+            JSON.parse(
+                browser.localStorage.getItem('homepage.keybinds.user.a') ?? '[]'
+            )
+        ).toEqual([updated]);
+        expect(
+            JSON.parse(browser.localStorage.getItem(keybindStorageKey) ?? '[]')
+        ).toEqual([guest]);
+
+        delaySave = true;
+        await act(async () => {
+            controls.saveKeybinds([first]);
+            controls.saveKeybinds([updated]);
+            await Promise.resolve();
+        });
+        await show('b');
+        expect(controls.keybinds).toEqual([second]);
+        await act(async () => {
+            pending.resolve(Response.json({ keybinds: [first] }));
+            await Promise.resolve();
+        });
+        expect(controls.keybinds).toEqual([second]);
+        expect(
+            requests.filter(
+                (request) => request.account === 'a' && request.method === 'PUT'
+            )
+        ).toHaveLength(2);
+        await show();
+        expect(controls.keybinds).toEqual([guest]);
+    } finally {
+        await act(async () => {
+            root.unmount();
+            await Promise.resolve();
+        });
+        globalThis.fetch = originalFetch;
+        await browser.happyDOM.close();
+        for (const [key, descriptor] of originals) {
+            if (descriptor) {
+                Object.defineProperty(globalThis, key, descriptor);
+            } else {
+                Reflect.deleteProperty(globalThis, key);
+            }
+        }
+    }
+});

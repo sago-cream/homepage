@@ -30,12 +30,16 @@ const weatherIcons = {
 const locationGrantFeedbackDuration = 1600;
 
 interface WeatherProps {
+    date: Date;
+    timeZone?: string;
     initialAqi: AqiData | undefined;
     initialPreferences: InitialAppPreferences;
     initialWeather: WeatherData | undefined;
 }
 
 export const Weather: React.FC<WeatherProps> = ({
+    date,
+    timeZone,
     initialAqi,
     initialPreferences,
     initialWeather,
@@ -65,12 +69,20 @@ export const Weather: React.FC<WeatherProps> = ({
     >(undefined);
     const hasWeather = weather !== undefined;
     const hasAqi = aqi !== undefined;
-    const locationLabel = getLocationLabel(selectedLocation, locale);
+    const weatherSourceLabels = {
+        'open-weather': ' · OpenWeatherMap',
+        'open-meteo': ' · Open-Meteo',
+    };
+    const weatherSourceLabel = weather?.source
+        ? weatherSourceLabels[weather.source]
+        : '';
+    const locationLabel =
+        weather?.locationName ?? getLocationLabel(selectedLocation, locale);
     const aqiRank = getAqiRank(aqi?.aqi);
     const aqiRankLabel = aqiRankLabels[locale][aqiRank];
 
-    const date = new Date();
     const dateStr = date.toLocaleDateString(getDateLocale(locale), {
+        timeZone,
         month: 'short',
         day: 'numeric',
         weekday: 'short',
@@ -134,10 +146,15 @@ export const Weather: React.FC<WeatherProps> = ({
                 .join(' ')}
             aria-hidden={!hasWeatherRowContent}
         >
-            <span className='weather-date'>{dateStr}</span>
+            <span className='weather-date' suppressHydrationWarning>
+                {dateStr}
+            </span>
             <span className='weather-metrics'>
                 {hasWeather && (
-                    <span className='weather-info' title={locationLabel}>
+                    <span
+                        className='weather-info'
+                        title={`${locationLabel}${weatherSourceLabel}`}
+                    >
                         {weatherIcon}
                         {`${Math.round(weather.temp)}°C`}
                     </span>
@@ -146,7 +163,7 @@ export const Weather: React.FC<WeatherProps> = ({
                     <span
                         className='aqi-info'
                         data-aqi-rank={aqiRank}
-                        title={`${locationLabel} · ${aqi.publishTime} · ${aqiRankLabel}`}
+                        title={`${locationLabel} · ${aqi.publishTime} · ${aqiRankLabel}${aqi.siteName === 'Open-Meteo / CAMS' ? ' · Open-Meteo / CAMS (US AQI)' : ''}`}
                         aria-label={`${t.aqi} ${aqi.aqi ?? '--'}, ${aqiRankLabel}`}
                     >
                         <span>{t.aqi}</span>

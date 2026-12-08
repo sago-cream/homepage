@@ -18,7 +18,12 @@ export const isWeatherData = (value: unknown): value is WeatherData =>
     isRecord(value) &&
     typeof value.weatherType === 'string' &&
     typeof value.temp === 'number' &&
-    Number.isFinite(value.temp);
+    Number.isFinite(value.temp) &&
+    (value.locationName === undefined ||
+        typeof value.locationName === 'string') &&
+    (value.source === undefined ||
+        value.source === 'open-weather' ||
+        value.source === 'open-meteo');
 
 export const isAqiData = (value: unknown): value is AqiData =>
     isRecord(value) &&

@@ -254,7 +254,7 @@ function normalizeLocationName(value: string): string {
 }
 
 export function getLocationLabel(
-    location: TaiwanLocation,
+    location: { labels: Record<AppLocale, string> },
     locale: AppLocale
 ): string {
     return location.labels[locale];

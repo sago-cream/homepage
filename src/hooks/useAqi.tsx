@@ -5,6 +5,8 @@ import type { AqiData } from '@/types/environment';
 import { writeStorageValue } from '@/utils/browserStorage';
 import { isAqiData, readEnvironmentCache } from '@/utils/environmentCache';
 import type { EnvironmentCache } from '@/utils/environmentCache';
+import { isGlobalLocation } from '@/utils/environmentLocation';
+import type { EnvironmentLocation } from '@/utils/environmentLocation';
 
 type CachedAqi = EnvironmentCache<AqiData>;
 
@@ -35,15 +37,19 @@ const getCachedAqi = (
     )?.data;
 
 async function requestAqi(
-    locationId: string,
-    siteName: string
+    location: EnvironmentLocation
 ): Promise<AqiData | undefined> {
+    const locationId = location.id;
     const pending = aqiRequests.get(locationId);
     if (pending !== undefined) {
         return await pending;
     }
     const request = (async () => {
-        const params = new URLSearchParams({ site: siteName });
+        const params = new URLSearchParams(
+            isGlobalLocation(location)
+                ? { lat: String(location.lat), lon: String(location.lon) }
+                : { site: location.aqiSiteName }
+        );
         const response = await fetch(`${BASE_API_URL}?${params.toString()}`);
         if (response.status === 204) {
             return undefined;
@@ -97,10 +103,7 @@ export const useAqiWithInitialData = ({
         const requestVersion = requestVersionRef.current;
         setIsLoading(true);
         try {
-            const data = await requestAqi(
-                selectedLocation.id,
-                selectedLocation.aqiSiteName
-            );
+            const data = await requestAqi(selectedLocation);
             if (requestVersion !== requestVersionRef.current) {
                 return;
             }

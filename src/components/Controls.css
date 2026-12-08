@@ -5546,6 +5546,9 @@ a.bookmark-workspace-tree-item {
     background: var(--clr-neutral-light);
 }
 .settings-keybind-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     padding-block: 0.75rem;
 }
 .settings-launch-dialog {
@@ -5664,4 +5667,49 @@ a.bookmark-workspace-tree-item {
 
 .settings-page-sidebar-button > .settings-section-chevron {
     --icon-size: var(--icon-inline);
+}
+
+.bookmark-card-list .settings-launch-bookmark {
+    height: auto;
+    grid-template-rows: minmax(2.5rem, auto) auto;
+}
+
+.bookmark-card-list .settings-launch-bookmark .bookmark-workspace-tree-item {
+    height: auto;
+    min-height: 2.5rem;
+}
+
+.settings-launch-daily {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    font: var(--fontBaseSm);
+    color: var(--clr-text-alpha);
+}
+
+.settings-launch-daily label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+}
+
+.settings-launch-daily input[type='time'] {
+    width: auto;
+    padding: 0.5rem;
+    min-width: 0;
+}
+
+.settings-select-row[data-setting='time-zone'] {
+    --settings-select-width: 18rem;
+}
+
+.settings-keybind-sync-error {
+    padding: 0.75rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
 }

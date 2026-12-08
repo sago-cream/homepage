@@ -1,4 +1,9 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import {
+    createContext,
+    useContext,
+    useMemo,
+    useSyncExternalStore,
+} from 'react';
 
 import type { Keybind } from '@/utils/keybinds';
 import {
@@ -37,15 +42,33 @@ const saveKeybinds = (next: readonly Keybind[]): boolean => {
     }
 };
 
-export const useKeybinds = (): {
+export interface KeybindControls {
     keybinds: Keybind[];
     saveKeybinds: (next: readonly Keybind[]) => boolean;
-} => {
+    canEdit: boolean;
+    isLoading?: boolean;
+    isSaving?: boolean;
+    syncError?: boolean;
+    retry?: () => void;
+    browserKeybinds?: Keybind[];
+}
+
+export const KeybindContext = createContext<KeybindControls | undefined>(
+    undefined
+);
+
+export const useBrowserKeybinds = (): KeybindControls => {
     const stored = useSyncExternalStore(
         subscribe,
         getSnapshot,
         getServerSnapshot
     );
     const keybinds = useMemo(() => parseKeybinds(stored), [stored]);
-    return { keybinds, saveKeybinds };
+    return { keybinds, saveKeybinds, canEdit: true };
+};
+
+export const useKeybinds = (): KeybindControls => {
+    const account = useContext(KeybindContext);
+    const browser = useBrowserKeybinds();
+    return account ?? browser;
 };

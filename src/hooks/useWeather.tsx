@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { TaiwanLocation } from '@/constants/taiwanLocations';
 import type { GeolocationPermissionState } from '@/hooks/useTaiwanLocation';
 import { useTaiwanLocation } from '@/hooks/useTaiwanLocation';
 import type { WeatherData } from '@/types/environment';
 import { writeStorageValue } from '@/utils/browserStorage';
 import { isWeatherData, readEnvironmentCache } from '@/utils/environmentCache';
 import type { EnvironmentCache } from '@/utils/environmentCache';
+import type { EnvironmentLocation } from '@/utils/environmentLocation';
 
 type CachedWeather = EnvironmentCache<WeatherData>;
 
@@ -36,7 +36,7 @@ const getCachedWeather = (
     );
 
 async function requestWeather(
-    location: TaiwanLocation
+    location: EnvironmentLocation
 ): Promise<WeatherData | undefined> {
     const pendingRequest = weatherRequests.get(location.id);
 
@@ -83,7 +83,7 @@ export const useWeatherWithInitialData = ({
     isGeolocationAvailable: boolean;
     isSyncingLocation: boolean;
     lastLocationSyncSucceededAt: number | undefined;
-    selectedLocation: TaiwanLocation;
+    selectedLocation: EnvironmentLocation;
     syncCurrentLocation: () => void;
 } => {
     const {
@@ -113,7 +113,7 @@ export const useWeatherWithInitialData = ({
     const [isLoading, setIsLoading] = useState(false);
 
     const updateCache = useCallback(
-        (data: WeatherData, location: TaiwanLocation) => {
+        (data: WeatherData, location: EnvironmentLocation) => {
             const cache: CachedWeather = {
                 data,
                 locationId: location.id,

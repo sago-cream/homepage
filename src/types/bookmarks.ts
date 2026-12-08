@@ -1,4 +1,5 @@
 export interface BookmarkLinkData {
+    dailyResetTime?: string;
     feed?: boolean;
     feedOrder?: number;
     id: string;

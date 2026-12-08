@@ -2,6 +2,7 @@ import React, {
     useCallback,
     useEffect,
     useLayoutEffect,
+    useMemo,
     useRef,
     useState,
 } from 'react';
@@ -49,6 +50,7 @@ import type { BookmarkControls } from '@/hooks/useBookmarks';
 import { useLocale } from '@/hooks/useLocale';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTaiwanLocation } from '@/hooks/useTaiwanLocation';
+import { setTimeZone, useTimeZone } from '@/hooks/useTimeZone';
 import type { WallpaperControls } from '@/hooks/useWallpaper';
 import type { InitialAppPreferences } from '@/types/preferences';
 import { isBrowser } from '@/utils/browserEnv';
@@ -58,6 +60,7 @@ import {
     writeStorageValue,
 } from '@/utils/browserStorage';
 import { showModalDialog } from '@/utils/dialog';
+import { isGlobalLocation } from '@/utils/environmentLocation';
 import {
     clearPreferenceCookie,
     writePreferenceCookie,
@@ -238,6 +241,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         hasInitialLocationCookie: initialPreferences.hasLocationCookie,
         initialLocationId: initialPreferences.locationId,
     });
+    const timeZone = useTimeZone();
     const { locale, setLocale, t } = useLocale(initialPreferences.locale);
     const [internalIsOpen, setInternalIsOpen] = useState(false);
     const isControlled = controlledIsOpen !== undefined;
@@ -560,14 +564,35 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         locationDescription = t.locationTrackingFailed;
     }
 
-    const locationOptions: SettingsDropdownOption[] = taiwanLocations.map(
-        (location) => ({
-            label: getLocationLabel(location, locale),
-            searchText: getLocationLabel(location, 'en'),
-            value: location.id,
-        })
-    );
+    const locationOptions: SettingsDropdownOption[] = (
+        isGlobalLocation(selectedLocation)
+            ? [selectedLocation, ...taiwanLocations]
+            : taiwanLocations
+    ).map((location) => ({
+        label: getLocationLabel(location, locale),
+        searchText: getLocationLabel(location, 'en'),
+        value: location.id,
+    }));
 
+    const timeZoneOptions = useMemo<SettingsDropdownOption[]>(
+        () => [
+            { value: 'local', label: t.localTimeZone },
+            ...[
+                ...new Set([
+                    'UTC',
+                    'Asia/Taipei',
+                    timeZone,
+                    ...Intl.supportedValuesOf('timeZone'),
+                ]),
+            ]
+                .filter((zone) => zone !== 'local')
+                .map((zone) => ({
+                    value: zone,
+                    label: zone.replaceAll('_', ' '),
+                })),
+        ],
+        [timeZone, t.localTimeZone]
+    );
     const languageOptions: SettingsDropdownOption[] = localeOptions.map(
         (option) => ({
             label: option.label,
@@ -1313,6 +1338,38 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                                                   onChange={selectLocationId}
                                               />
                                           </div>
+                                      </div>
+
+                                      <div
+                                          className='settings-row settings-select-row'
+                                          data-setting='time-zone'
+                                      >
+                                          <div className='settings-row-copy'>
+                                              <span
+                                                  className='settings-row-label'
+                                                  id='time-zone-picker-label'
+                                              >
+                                                  {t.timeZone}
+                                              </span>
+                                          </div>
+                                          <SettingsDropdown
+                                              id='time-zone-picker'
+                                              labelledBy='time-zone-picker-label'
+                                              value={timeZone}
+                                              options={timeZoneOptions}
+                                              searchLabel={t.searchTimeZones}
+                                              searchEmptyLabel={
+                                                  t.noMatchingTimeZones
+                                              }
+                                              isOpen={
+                                                  openDropdownId ===
+                                                  'time-zone-picker'
+                                              }
+                                              onOpenChange={getDropdownOpenHandler(
+                                                  'time-zone-picker'
+                                              )}
+                                              onChange={setTimeZone}
+                                          />
                                       </div>
 
                                       <div
