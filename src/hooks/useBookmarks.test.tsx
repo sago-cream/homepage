@@ -28,7 +28,7 @@ const globals = ['window', 'document', 'localStorage', 'DOMParser'] as const;
 const originals = globals.map(
     (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const
 );
-const getToken = () => Promise.resolve(token);
+let getToken = () => Promise.resolve(token);
 
 function Consumer() {
     controls = useBookmarks(
@@ -60,6 +60,7 @@ beforeEach(() => {
     authenticated = true;
     userId = 'user-a';
     token = 'token';
+    getToken = () => Promise.resolve(token);
     browser = new Window({ url: 'http://localhost' });
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     for (const key of globals) {
@@ -228,6 +229,81 @@ test('missing credentials report a failed save instead of staying in saving stat
     });
     expect(controls.saveState).toBe('error');
     expect(controls.status?.messageKey).toBe('bookmarksSyncFailed');
+});
+
+test('a successful save clears a previous bookmark sync error', async () => {
+    let fail = true;
+    globalThis.fetch = mock((_url: unknown, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+            return Promise.resolve(
+                fail
+                    ? Response.json(
+                          { error: 'Temporary failure' },
+                          { status: 502 }
+                      )
+                    : Response.json(JSON.parse(init.body as string))
+            );
+        }
+        return Promise.resolve(Response.json({ categories: [category] }));
+    }) as unknown as typeof fetch;
+    await render();
+    await act(async () => {
+        controls.updateCategory(0, { category: 'First edit' });
+    });
+    expect(controls.saveState).toBe('error');
+    expect(controls.status?.messageKey).toBe('bookmarksSyncFailed');
+    fail = false;
+    await act(async () => {
+        controls.updateCategory(0, { category: 'Recovered edit' });
+    });
+    expect(controls.saveState).toBe('saved');
+    expect(controls.status).toBeUndefined();
+    expect(readCache('user-a').categories?.[0]?.category).toBe(
+        'Recovered edit'
+    );
+});
+
+test('a late load failure cannot mark a newer successful save as failed', async () => {
+    const load = Promise.withResolvers<Response>();
+    browser.localStorage.setItem(
+        'homepage.bookmarks.user.user-a',
+        JSON.stringify({ categories: [category], trash: [] })
+    );
+    globalThis.fetch = mock((_url: unknown, init?: RequestInit) =>
+        init?.method === 'POST'
+            ? Promise.resolve(Response.json(JSON.parse(init.body as string)))
+            : load.promise
+    ) as unknown as typeof fetch;
+    await render();
+    await act(async () => {
+        controls.updateCategory(0, { category: 'Saved edit' });
+    });
+    expect(controls.saveState).toBe('saved');
+    await act(async () => {
+        load.resolve(Response.json({ error: 'Late failure' }, { status: 502 }));
+    });
+    expect(controls.saveState).toBe('saved');
+    expect(controls.status).toBeUndefined();
+    expect(controls.bookmarkTree[0]?.category).toBe('Saved edit');
+});
+
+test('a successful account reload clears a previous load failure', async () => {
+    globalThis.fetch = mock(() =>
+        Promise.resolve(
+            Response.json({ error: 'Temporary failure' }, { status: 502 })
+        )
+    ) as unknown as typeof fetch;
+    await render();
+    expect(controls.saveState).toBe('error');
+    expect(controls.status?.messageKey).toBe('bookmarksSyncFailed');
+    globalThis.fetch = mock(() =>
+        Promise.resolve(Response.json({ categories: [category] }))
+    ) as unknown as typeof fetch;
+    getToken = () => Promise.resolve(token);
+    await render();
+    expect(controls.saveState).toBe('saved');
+    expect(controls.status).toBeUndefined();
+    expect(controls.bookmarkTree).toEqual([category]);
 });
 
 test('guest bookmark editing can clear a category icon', async () => {
