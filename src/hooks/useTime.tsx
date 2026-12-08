@@ -1,32 +1,32 @@
 import { useEffect, useState } from 'react';
 
-interface Time {
-    time: string;
-}
+import { resolveTimeZone, useTimeZone } from './useTimeZone';
 
-const defaultTimeZone = 'Asia/Taipei';
-
-const getCurrentTime = (): string =>
-    new Date().toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        hour12: false,
-        minute: '2-digit',
-        timeZone: defaultTimeZone,
-    });
-
-export const useTime = (): Time => {
-    const [time, setTime] = useState(getCurrentTime);
+export const useTime = (): { time: string; date: Date; timeZone?: string } => {
+    const preference = useTimeZone();
+    const timeZone = resolveTimeZone(preference);
+    const [date, setDate] = useState(() => new Date());
 
     useEffect(() => {
+        let timeout: ReturnType<typeof setTimeout>;
         const update = () => {
-            setTime(getCurrentTime());
+            setDate(new Date());
+            timeout = setTimeout(update, 60_000 - (Date.now() % 60_000));
         };
-
-        const id = setInterval(update, 1000 * 60);
+        timeout = setTimeout(update, 0);
         return () => {
-            clearInterval(id);
+            clearTimeout(timeout);
         };
     }, []);
 
-    return { time };
+    return {
+        date,
+        timeZone,
+        time: date.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            hour12: false,
+            minute: '2-digit',
+            timeZone,
+        }),
+    };
 };

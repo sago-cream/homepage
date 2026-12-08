@@ -17,6 +17,7 @@ import {
     serializeBrowserBookmarks,
 } from '@/utils/bookmarks';
 import { isBrowser } from '@/utils/browserEnv';
+import { migrateQuickLaunchSelection } from '@/utils/quickLaunch';
 
 const bookmarkApiPath = '/api/bookmarks';
 const activeBookmarkUserStorageKey = 'homepage.bookmarks.active-user';
@@ -168,12 +169,19 @@ const readStoredBookmarkData = (storageKey: string): StoredBookmarkData => {
                 trash?: unknown;
             };
             return {
-                categories: coerceBookmarkTree(storedData.categories),
+                categories: migrateQuickLaunchSelection(
+                    coerceBookmarkTree(storedData.categories)
+                ),
                 trash: coerceBookmarkTrash(storedData.trash ?? []) ?? [],
             };
         }
 
-        return { categories: coerceBookmarkTree(parsedValue), trash: [] };
+        return {
+            categories: migrateQuickLaunchSelection(
+                coerceBookmarkTree(parsedValue)
+            ),
+            trash: [],
+        };
     } catch {
         return { trash: [] };
     }
@@ -506,7 +514,9 @@ const readBookmarkResponse = async (
         return {};
     }
 
-    const categories = coerceBookmarkTree(payload.categories);
+    const categories = migrateQuickLaunchSelection(
+        coerceBookmarkTree(payload.categories)
+    );
     const trash = coerceBookmarkTrash(payload.trash ?? []);
     if (categories === undefined || trash === undefined) {
         throw new Error('Bookmark data is invalid.');
@@ -1142,6 +1152,8 @@ export const useBookmarks = (
 
             const bookmark: BookmarkLinkData = {
                 id: createBookmarkId(),
+                feed: false,
+                dailyResetTime: '',
                 title,
                 type: 'link',
                 url,
@@ -1177,6 +1189,8 @@ export const useBookmarks = (
                     return [
                         {
                             id: createBookmarkId(),
+                            feed: false,
+                            dailyResetTime: '',
                             title,
                             type: 'link',
                             url,

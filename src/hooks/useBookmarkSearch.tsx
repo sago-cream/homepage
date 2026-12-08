@@ -12,6 +12,7 @@ import type React from 'react';
 import { useKeybinds } from '@/hooks/useKeybinds';
 import type { BookmarkCategoryData, BookmarkLinkData } from '@/types/bookmarks';
 import { getBookmarkLinks } from '@/utils/bookmarks';
+import { getDailyLaunchWindow, isDailyResetTime } from '@/utils/dailyLaunch';
 import { getHotkey, getKeybindFolders } from '@/utils/keybinds';
 import { getKeyboardKey } from '@/utils/keyboard';
 import { getQuickLaunchBookmarks } from '@/utils/quickLaunch';
@@ -44,9 +45,6 @@ const openBookmarkTab = (bookmark: BookmarkLinkData): boolean => {
 };
 
 const defaultMotionTrackingMs = 2000;
-const quickLaunchWindowOffsetHours = 8;
-const quickLaunchWindowStartHour = 16;
-const supercellStoreOpenedWindowKey = 'homepage.supercellStoreOpenedWindow';
 
 const getSearchKeySequenceInput = (
     e: React.KeyboardEvent<HTMLInputElement>
@@ -63,48 +61,44 @@ const getSearchKeySequenceInput = (
     return undefined;
 };
 
-const getQuickLaunchWindowKey = (date = new Date()): string => {
-    const shiftedTimestamp =
-        date.getTime() +
-        (quickLaunchWindowOffsetHours - quickLaunchWindowStartHour) *
-            60 *
-            60 *
-            1000;
-    const shiftedDate = new Date(shiftedTimestamp);
-
-    return shiftedDate.toISOString().slice(0, 10);
-};
+const dailyLaunchKey = (bookmark: BookmarkLinkData, scope: string): string =>
+    `homepage.dailyLaunch.${scope}.${bookmark.id}`;
 
 const shouldOpenQuickLaunchLink = (
-    link: string,
-    windowKey: string
+    bookmark: BookmarkLinkData,
+    scope: string,
+    date: Date,
+    timeZone?: string
 ): boolean => {
-    if (link !== 'Supercell Store') {
+    if (!isDailyResetTime(bookmark.dailyResetTime)) {
         return true;
     }
-
     try {
         return (
-            globalThis.localStorage.getItem(supercellStoreOpenedWindowKey) !==
-            windowKey
+            globalThis.localStorage.getItem(dailyLaunchKey(bookmark, scope)) !==
+            getDailyLaunchWindow(date, bookmark.dailyResetTime, timeZone)
         );
     } catch {
         return true;
     }
 };
 
-const recordOpenedQuickLaunchLink = (link: string, windowKey: string): void => {
-    if (link !== 'Supercell Store') {
+const recordOpenedQuickLaunchLink = (
+    bookmark: BookmarkLinkData,
+    scope: string,
+    date: Date,
+    timeZone?: string
+): void => {
+    if (!isDailyResetTime(bookmark.dailyResetTime)) {
         return;
     }
-
     try {
         globalThis.localStorage.setItem(
-            supercellStoreOpenedWindowKey,
-            windowKey
+            dailyLaunchKey(bookmark, scope),
+            getDailyLaunchWindow(date, bookmark.dailyResetTime, timeZone)
         );
     } catch {
-        // Ignore private-mode or storage permission failures.
+        // Ignore inaccessible browser storage.
     }
 };
 
@@ -136,7 +130,9 @@ const getElementMotionDuration = (element: HTMLElement): number => {
 
 export const useBookmarkSearch = (
     bookmarkTree: readonly BookmarkCategoryData[],
-    bookmarksLoading = false
+    bookmarksLoading = false,
+    scope = 'guest',
+    timeZone?: string
 ): {
     blockedTabLaunch: BlockedTabLaunch | undefined;
     clearSearch: () => void;
@@ -249,15 +245,14 @@ export const useBookmarkSearch = (
 
     const executeQuickLaunchCommand = useCallback(() => {
         const nextBlockedLinks: BookmarkLinkData[] = [];
-        const windowKey = getQuickLaunchWindowKey();
+        const date = new Date();
 
         for (const bookmark of getQuickLaunchBookmarks(bookmarkTree)) {
-            const link = bookmark.title;
-            if (!shouldOpenQuickLaunchLink(link, windowKey)) {
+            if (!shouldOpenQuickLaunchLink(bookmark, scope, date, timeZone)) {
                 continue;
             }
             if (openBookmarkTab(bookmark)) {
-                recordOpenedQuickLaunchLink(link, windowKey);
+                recordOpenedQuickLaunchLink(bookmark, scope, date, timeZone);
             } else {
                 nextBlockedLinks.push(bookmark);
             }
@@ -274,7 +269,7 @@ export const useBookmarkSearch = (
                 ? { bookmarks: nextBlockedLinks, source: 'quick-launch' }
                 : undefined
         );
-    }, [bookmarkTree]);
+    }, [bookmarkTree, scope, timeZone]);
 
     const executeSlashCommand = useCallback(
         (_command: SlashCommandItem) => {

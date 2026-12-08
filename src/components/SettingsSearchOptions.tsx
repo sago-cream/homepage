@@ -8,6 +8,7 @@ import type { SettingsDropdownOption } from './SettingsDropdown';
 export const SettingsSearchOptions = ({
     id,
     label,
+    emptyLabel,
     initialQuery,
     options,
     value,
@@ -16,6 +17,7 @@ export const SettingsSearchOptions = ({
 }: {
     id: string;
     label: string;
+    emptyLabel?: string;
     initialQuery: string;
     options: SettingsDropdownOption[];
     value: string;
@@ -150,7 +152,7 @@ export const SettingsSearchOptions = ({
                 ))}
                 {results.length === 0 && (
                     <p className='settings-dropdown-empty' role='status'>
-                        {t.keybindSearchEmpty}
+                        {emptyLabel ?? t.keybindSearchEmpty}
                     </p>
                 )}
             </div>

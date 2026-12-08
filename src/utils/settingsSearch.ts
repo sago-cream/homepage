@@ -83,6 +83,13 @@ export const getSettingsSearchResults = (
             keywords: `${t.locationDescription} ${locationLabels} city weather air quality`,
         },
         {
+            id: 'time-zone',
+            label: t.timeZone,
+            section: 'preferences',
+            sectionLabel: t.preferences,
+            keywords: 'timezone time zone clock local UTC GMT',
+        },
+        {
             id: 'language',
             label: t.language,
             section: 'preferences',

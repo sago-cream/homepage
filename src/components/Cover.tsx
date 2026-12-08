@@ -8,6 +8,7 @@ import { useBookmarkSearch } from '@/hooks/useBookmarkSearch';
 import { useHideLinks } from '@/hooks/useHideLinks';
 import { useLocale } from '@/hooks/useLocale';
 import { useTime } from '@/hooks/useTime';
+import { timeZoneStorageKey } from '@/hooks/useTimeZone';
 import type { AqiData, WeatherData } from '@/types/environment';
 import type { InitialAppPreferences } from '@/types/preferences';
 import { Mountains } from './Mountains';
@@ -40,11 +41,19 @@ const timeBootstrapScript = `
         var clock = document.currentScript.previousElementSibling;
 
         if (clock) {
+            var timeZone;
+            try {
+                var saved = localStorage.getItem(${JSON.stringify(timeZoneStorageKey)});
+                if (saved && saved !== 'local') {
+                    new Intl.DateTimeFormat('en', { timeZone: saved });
+                    timeZone = saved;
+                }
+            } catch {}
             clock.textContent = new Date().toLocaleTimeString('en-US', {
                 hour: '2-digit',
                 hour12: false,
                 minute: '2-digit',
-                timeZone: 'Asia/Taipei',
+                timeZone: timeZone,
             });
         }
     } catch {}
@@ -60,16 +69,18 @@ interface CoverProps {
 
 interface CoverContentProps extends CoverProps {
     bookmarkControls: BookmarkControls;
+    accountId?: string;
 }
 
 const CoverContent: React.FC<CoverContentProps> = ({
     bookmarkControls,
+    accountId,
     initialAqi,
     initialPreferences,
     initialWeather,
     isSupabaseEnabled,
 }) => {
-    const { time } = useTime();
+    const { time, date, timeZone } = useTime();
     const { t } = useLocale();
     const { hideLinks } = useHideLinks();
     const [isLinkPanelLocked, setIsLinkPanelLocked] = useState(false);
@@ -106,7 +117,9 @@ const CoverContent: React.FC<CoverContentProps> = ({
         trimmedSearchValue,
     } = useBookmarkSearch(
         bookmarkControls.bookmarkTree,
-        bookmarkControls.isLoading
+        bookmarkControls.isLoading,
+        accountId ?? 'guest',
+        timeZone
     );
 
     return (
@@ -120,6 +133,8 @@ const CoverContent: React.FC<CoverContentProps> = ({
                                 initialAqi={initialAqi}
                                 initialPreferences={initialPreferences}
                                 initialWeather={initialWeather}
+                                date={date}
+                                timeZone={timeZone}
                             />
                         </Suspense>
                     </div>
@@ -263,7 +278,13 @@ const CoverWithRemoteBookmarks: React.FC<CoverProps> = (props) => {
         },
     });
 
-    return <CoverContent {...props} bookmarkControls={bookmarkControls} />;
+    return (
+        <CoverContent
+            {...props}
+            bookmarkControls={bookmarkControls}
+            accountId={userId}
+        />
+    );
 };
 
 const CoverWithLocalBookmarks: React.FC<CoverProps> = (props) => {

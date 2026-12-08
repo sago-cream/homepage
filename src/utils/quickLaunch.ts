@@ -15,38 +15,73 @@ export const legacyQuickLaunchTitles = [
     'Supercell Store',
 ] as const;
 
-const legacyQuickLaunchTitleSet = new Set<string>(legacyQuickLaunchTitles);
-
-export const isLegacyQuickLaunchTitle = (title: string): boolean =>
-    legacyQuickLaunchTitleSet.has(title);
-
-export const hasCustomQuickLaunchSelection = (
-    bookmarkTree: readonly BookmarkCategoryData[]
-): boolean =>
-    bookmarkTree.some((category) =>
-        category.links.some((bookmark) => bookmark.feed !== undefined)
-    );
-
 export const getQuickLaunchBookmarks = (
     bookmarkTree: readonly BookmarkCategoryData[]
-): BookmarkLinkData[] => {
-    const bookmarks = bookmarkTree.flatMap((category) => category.links);
+): BookmarkLinkData[] =>
+    bookmarkTree
+        .flatMap((category) => category.links)
+        .filter((bookmark) => bookmark.feed === true)
+        .toSorted(
+            (left, right) =>
+                (left.feedOrder ?? Number.MAX_SAFE_INTEGER) -
+                (right.feedOrder ?? Number.MAX_SAFE_INTEGER)
+        );
 
-    if (hasCustomQuickLaunchSelection(bookmarkTree)) {
-        return bookmarks
-            .filter((bookmark) => bookmark.feed === true)
-            .toSorted(
-                (left, right) =>
-                    (left.feedOrder ?? Number.MAX_SAFE_INTEGER) -
-                    (right.feedOrder ?? Number.MAX_SAFE_INTEGER)
-            );
+const mapLinks = (
+    tree: readonly BookmarkCategoryData[],
+    transform: (bookmark: BookmarkLinkData) => BookmarkLinkData
+): BookmarkCategoryData[] => {
+    const mapNodes = (nodes: readonly BookmarkNodeData[]): BookmarkNodeData[] =>
+        nodes.map((node) =>
+            node.type === 'folder'
+                ? { ...node, children: mapNodes(node.children) }
+                : transform(node)
+        );
+    return tree.map((category) => ({
+        ...category,
+        children: mapNodes(category.children),
+        links: category.links.map(transform),
+    }));
+};
+
+// Only persisted collections predating explicit selection receive the legacy lineup.
+export const migrateQuickLaunchSelection = (
+    tree: BookmarkCategoryData[] | undefined
+): BookmarkCategoryData[] | undefined => {
+    if (!tree) {
+        return undefined;
     }
-
-    return legacyQuickLaunchTitles.flatMap((title) => {
-        const bookmark = bookmarks.find((item) => item.title === title);
-        return bookmark === undefined ? [] : [bookmark];
+    const links = tree.flatMap((category) => category.links);
+    const legacy = !links.some((bookmark) => bookmark.feed !== undefined);
+    const selectedIds = legacy
+        ? legacyQuickLaunchTitles.flatMap((title) => {
+              const bookmark = links.find((item) => item.title === title);
+              return bookmark ? [bookmark.id] : [];
+          })
+        : [];
+    return mapLinks(tree, (bookmark) => {
+        const order = selectedIds.indexOf(bookmark.id);
+        const selected = legacy ? order !== -1 : bookmark.feed === true;
+        return {
+            ...bookmark,
+            ...(legacy && order !== -1 ? { feed: true, feedOrder: order } : {}),
+            ...(selected &&
+            bookmark.dailyResetTime === undefined &&
+            bookmark.title === 'Supercell Store'
+                ? { dailyResetTime: '16:00' }
+                : {}),
+        };
     });
 };
+
+export const setQuickLaunchDailyReset = (
+    tree: readonly BookmarkCategoryData[],
+    id: string,
+    time: string
+): BookmarkCategoryData[] =>
+    mapLinks(tree, (bookmark) =>
+        bookmark.id === id ? { ...bookmark, dailyResetTime: time } : bookmark
+    );
 
 const updateQuickLaunchNodes = (
     nodes: readonly BookmarkNodeData[],
@@ -66,6 +101,7 @@ const updateQuickLaunchNodes = (
         const feedOrder = quickLaunchOrderById.get(node.id);
         return {
             ...node,
+            dailyResetTime: node.dailyResetTime ?? '',
             feed: feedOrder !== undefined,
             ...(feedOrder === undefined
                 ? { feedOrder: undefined }
@@ -89,11 +125,3 @@ export const setQuickLaunchBookmarkIds = (
         ),
     }));
 };
-
-export const initializeQuickLaunchSelection = (
-    bookmarkTree: readonly BookmarkCategoryData[]
-): BookmarkCategoryData[] =>
-    setQuickLaunchBookmarkIds(
-        bookmarkTree,
-        getQuickLaunchBookmarks(bookmarkTree).map((bookmark) => bookmark.id)
-    );

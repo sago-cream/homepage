@@ -30,12 +30,16 @@ const weatherIcons = {
 const locationGrantFeedbackDuration = 1600;
 
 interface WeatherProps {
+    date: Date;
+    timeZone?: string;
     initialAqi: AqiData | undefined;
     initialPreferences: InitialAppPreferences;
     initialWeather: WeatherData | undefined;
 }
 
 export const Weather: React.FC<WeatherProps> = ({
+    date,
+    timeZone,
     initialAqi,
     initialPreferences,
     initialWeather,
@@ -69,8 +73,8 @@ export const Weather: React.FC<WeatherProps> = ({
     const aqiRank = getAqiRank(aqi?.aqi);
     const aqiRankLabel = aqiRankLabels[locale][aqiRank];
 
-    const date = new Date();
     const dateStr = date.toLocaleDateString(getDateLocale(locale), {
+        timeZone,
         month: 'short',
         day: 'numeric',
         weekday: 'short',
@@ -134,7 +138,9 @@ export const Weather: React.FC<WeatherProps> = ({
                 .join(' ')}
             aria-hidden={!hasWeatherRowContent}
         >
-            <span className='weather-date'>{dateStr}</span>
+            <span className='weather-date' suppressHydrationWarning>
+                {dateStr}
+            </span>
             <span className='weather-metrics'>
                 {hasWeather && (
                     <span className='weather-info' title={locationLabel}>
