@@ -86,181 +86,186 @@ export const KeybindSettingsSection = ({
             <div className='settings-section-heading'>
                 <h2>{t.keybinds}</h2>
             </div>
-            <div
-                className={
-                    keybinds.length === 0
-                        ? 'settings-empty-state'
-                        : 'settings-card'
-                }
-            >
-                {keybinds.length === 0 ? (
-                    <>
-                        <Keyboard aria-hidden />
-                        <strong>{t.keybindsEmptyTitle}</strong>
-                        <p className='settings-row-description'>
-                            {t.keybindsEmpty}
-                        </p>
-                        {addButton}
-                    </>
-                ) : undefined}
-                {keybinds.map((binding, index) => {
-                    const missingBookmark =
-                        binding.target.startsWith('bookmark:') &&
-                        !bookmarks.some(
-                            (bookmark) =>
-                                `bookmark:${bookmark.id}` === binding.target
-                        );
-                    return (
-                        <div
-                            className='settings-row settings-keybind-row'
-                            key={binding.id}
-                        >
-                            <div className='settings-keybind-action'>
-                                <span
-                                    className='settings-row-label'
-                                    id={`keybind-action-${binding.id}-label`}
-                                >
-                                    {t.keybindAction} {index + 1}
-                                </span>
-                                <SettingsDropdown
-                                    searchLabel={t.keybindSearchAction}
-                                    id={`keybind-action-${binding.id}`}
-                                    labelledBy={`keybind-action-${binding.id}-label`}
-                                    value={binding.target}
-                                    options={[
-                                        {
-                                            value: '',
-                                            label: t.keybindSelectAction,
-                                        },
-                                        ...commands.map((command) => ({
-                                            value: `command:${command.command}`,
-                                            label: command.label,
-                                        })),
-                                        ...bookmarks.map((bookmark) => ({
-                                            value: `bookmark:${bookmark.id}`,
-                                            label: `${bookmark.title} — ${bookmark.pathLabel}`,
-                                            searchText: `${bookmark.title} ${bookmark.url} ${bookmark.pathLabel}`,
-                                        })),
-                                        ...(missingBookmark
-                                            ? [
-                                                  {
-                                                      value: binding.target,
-                                                      label: t.keybindBookmarkUnavailable,
-                                                      disabled: true,
-                                                  },
-                                              ]
-                                            : []),
-                                    ]}
-                                    isOpen={openDropdownId === binding.id}
-                                    onOpenChange={(isOpen) => {
-                                        onOpenDropdownChange(
-                                            isOpen ? binding.id : undefined
-                                        );
-                                    }}
-                                    onChange={(target) => {
-                                        update(binding.id, { target });
-                                    }}
-                                />
-                            </div>
-                            <label className='settings-hotkey-field'>
-                                <span className='settings-row-label'>
-                                    {t.hotkey}
-                                </span>
-                                <input
-                                    className='settings-select settings-hotkey-input'
-                                    type='text'
-                                    value={binding.key.toUpperCase()}
-                                    maxLength={1}
-                                    autoComplete='off'
-                                    autoCapitalize='off'
-                                    spellCheck={false}
-                                    placeholder='A–Z'
-                                    aria-invalid={error?.id === binding.id}
-                                    aria-describedby={
-                                        error?.id === binding.id
-                                            ? 'keybind-error'
-                                            : undefined
-                                    }
-                                    onFocus={(event) => {
-                                        event.currentTarget.select();
-                                    }}
-                                    onKeyDown={(event) => {
-                                        const key = getKeyboardKey(event);
-                                        if (
-                                            !event.nativeEvent.isComposing &&
-                                            !event.ctrlKey &&
-                                            !event.metaKey &&
-                                            !event.altKey &&
-                                            key.length === 1
-                                        ) {
-                                            event.preventDefault();
-                                            setHotkey(binding.id, key);
-                                        }
-                                    }}
-                                    onPaste={(event) => {
-                                        event.preventDefault();
-                                        setHotkey(
-                                            binding.id,
-                                            event.clipboardData.getData('text')
-                                        );
-                                    }}
-                                    onChange={(event) => {
-                                        setHotkey(
-                                            binding.id,
-                                            event.target.value
-                                        );
-                                    }}
-                                />
-                            </label>
-                            <button
-                                className='bookmark-workspace-icon-button settings-keybind-remove'
-                                type='button'
-                                aria-label={`${t.removeKeybind} ${index + 1}`}
-                                onClick={() => {
-                                    onOpenDropdownChange(undefined);
-                                    const next =
-                                        keybinds.at(index + 1) ??
-                                        keybinds.at(index - 1);
-                                    save(
-                                        keybinds.filter(
-                                            (item) => item.id !== binding.id
-                                        )
-                                    );
-                                    requestAnimationFrame(() => {
-                                        const target =
-                                            next && next.id !== binding.id
-                                                ? document.querySelector<HTMLButtonElement>(
-                                                      `[id="keybind-action-${next.id}"]`
-                                                  )
-                                                : addButtonRef.current;
-                                        target?.focus();
-                                    });
-                                }}
-                            >
-                                <Trash2 aria-hidden />
-                            </button>
-                            {error?.id === binding.id && (
-                                <p
-                                    id='keybind-error'
-                                    className='bookmark-manager-error settings-keybind-error'
-                                    role='alert'
-                                >
-                                    {error.message}
-                                </p>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-            {error && error.id === undefined ? (
-                <p
-                    id='keybind-error'
-                    className='bookmark-manager-error'
-                    role='alert'
+            <div className='settings-keybind-list'>
+                <div
+                    className={
+                        keybinds.length === 0
+                            ? 'settings-empty-state'
+                            : 'settings-card'
+                    }
                 >
-                    {error.message}
-                </p>
-            ) : undefined}
+                    {keybinds.length === 0 ? (
+                        <>
+                            <Keyboard aria-hidden />
+                            <strong>{t.keybindsEmptyTitle}</strong>
+                            <p className='settings-row-description'>
+                                {t.keybindsEmpty}
+                            </p>
+                            {addButton}
+                        </>
+                    ) : undefined}
+                    {keybinds.map((binding, index) => {
+                        const missingBookmark =
+                            binding.target.startsWith('bookmark:') &&
+                            !bookmarks.some(
+                                (bookmark) =>
+                                    `bookmark:${bookmark.id}` === binding.target
+                            );
+                        return (
+                            <div
+                                className='settings-row settings-keybind-row'
+                                key={binding.id}
+                            >
+                                <div className='settings-keybind-action'>
+                                    <span
+                                        className='settings-row-label'
+                                        id={`keybind-action-${binding.id}-label`}
+                                    >
+                                        {t.keybindAction} {index + 1}
+                                    </span>
+                                    <SettingsDropdown
+                                        searchLabel={t.keybindSearchAction}
+                                        id={`keybind-action-${binding.id}`}
+                                        labelledBy={`keybind-action-${binding.id}-label`}
+                                        value={binding.target}
+                                        options={[
+                                            {
+                                                value: '',
+                                                label: t.keybindSelectAction,
+                                            },
+                                            ...commands.map((command) => ({
+                                                value: `command:${command.command}`,
+                                                label: command.label,
+                                            })),
+                                            ...bookmarks.map((bookmark) => ({
+                                                value: `bookmark:${bookmark.id}`,
+                                                label: `${bookmark.title} — ${bookmark.pathLabel}`,
+                                                searchText: `${bookmark.title} ${bookmark.url} ${bookmark.pathLabel}`,
+                                            })),
+                                            ...(missingBookmark
+                                                ? [
+                                                      {
+                                                          value: binding.target,
+                                                          label: t.keybindBookmarkUnavailable,
+                                                          disabled: true,
+                                                      },
+                                                  ]
+                                                : []),
+                                        ]}
+                                        isOpen={openDropdownId === binding.id}
+                                        onOpenChange={(isOpen) => {
+                                            onOpenDropdownChange(
+                                                isOpen ? binding.id : undefined
+                                            );
+                                        }}
+                                        onChange={(target) => {
+                                            update(binding.id, { target });
+                                        }}
+                                    />
+                                </div>
+                                <label className='settings-hotkey-field'>
+                                    <span className='settings-row-label'>
+                                        {t.hotkey}
+                                    </span>
+                                    <input
+                                        className='settings-select settings-hotkey-input'
+                                        type='text'
+                                        value={binding.key.toUpperCase()}
+                                        maxLength={1}
+                                        autoComplete='off'
+                                        autoCapitalize='off'
+                                        spellCheck={false}
+                                        placeholder='A–Z'
+                                        aria-invalid={error?.id === binding.id}
+                                        aria-describedby={
+                                            error?.id === binding.id
+                                                ? 'keybind-error'
+                                                : undefined
+                                        }
+                                        onFocus={(event) => {
+                                            event.currentTarget.select();
+                                        }}
+                                        onKeyDown={(event) => {
+                                            const key = getKeyboardKey(event);
+                                            if (
+                                                !event.nativeEvent
+                                                    .isComposing &&
+                                                !event.ctrlKey &&
+                                                !event.metaKey &&
+                                                !event.altKey &&
+                                                key.length === 1
+                                            ) {
+                                                event.preventDefault();
+                                                setHotkey(binding.id, key);
+                                            }
+                                        }}
+                                        onPaste={(event) => {
+                                            event.preventDefault();
+                                            setHotkey(
+                                                binding.id,
+                                                event.clipboardData.getData(
+                                                    'text'
+                                                )
+                                            );
+                                        }}
+                                        onChange={(event) => {
+                                            setHotkey(
+                                                binding.id,
+                                                event.target.value
+                                            );
+                                        }}
+                                    />
+                                </label>
+                                <button
+                                    className='bookmark-workspace-icon-button settings-keybind-remove'
+                                    type='button'
+                                    aria-label={`${t.removeKeybind} ${index + 1}`}
+                                    onClick={() => {
+                                        onOpenDropdownChange(undefined);
+                                        const next =
+                                            keybinds.at(index + 1) ??
+                                            keybinds.at(index - 1);
+                                        save(
+                                            keybinds.filter(
+                                                (item) => item.id !== binding.id
+                                            )
+                                        );
+                                        requestAnimationFrame(() => {
+                                            const target =
+                                                next && next.id !== binding.id
+                                                    ? document.querySelector<HTMLButtonElement>(
+                                                          `[id="keybind-action-${next.id}"]`
+                                                      )
+                                                    : addButtonRef.current;
+                                            target?.focus();
+                                        });
+                                    }}
+                                >
+                                    <Trash2 aria-hidden />
+                                </button>
+                                {error?.id === binding.id && (
+                                    <p
+                                        id='keybind-error'
+                                        className='bookmark-manager-error settings-keybind-error'
+                                        role='alert'
+                                    >
+                                        {error.message}
+                                    </p>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+                {error && error.id === undefined ? (
+                    <p
+                        id='keybind-error'
+                        className='bookmark-manager-error'
+                        role='alert'
+                    >
+                        {error.message}
+                    </p>
+                ) : undefined}
+            </div>
             {keybinds.length > 0 && (
                 <div className='settings-keybind-footer'>{addButton}</div>
             )}
