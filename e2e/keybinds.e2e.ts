@@ -41,3 +41,81 @@ test('keybind rows scroll independently of the heading and add button', async ({
     ).toBeFocused();
     await expect(add).toBeInViewport();
 });
+
+test('folder keybinds persist and launch descendants, with blocked tabs listed', async ({
+    page,
+}, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile-chromium', 'Desktop keybinds');
+    await page.addInitScript(() => {
+        const attempted: string[] = [];
+        globalThis.open = (url) => {
+            attempted.push(String(url));
+            sessionStorage.setItem('attempted-tabs', JSON.stringify(attempted));
+            return String(url).endsWith('/nested')
+                ? // eslint-disable-next-line unicorn/no-null -- window.open returns null for blocked popups.
+                  null
+                : ({ opener: globalThis } as unknown as Window);
+        };
+    });
+    await page.goto('/settings/bookmarks');
+    await page.locator('.bookmark-settings input[type="file"]').setInputFiles({
+        name: 'bookmarks.html',
+        mimeType: 'text/html',
+        buffer: Buffer.from(
+            '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Work</H3><DL><p><DT><A HREF="https://example.com/direct">Direct</A><DT><H3>Projects</H3><DL><p><DT><H3>Deep</H3><DL><p><DT><A HREF="https://example.com/nested">Nested link</A></DL><p></DL><p></DL><p><DT><H3>Other</H3><DL><p><DT><A HREF="https://example.com/other">Other link</A></DL><p></DL>'
+        ),
+    });
+    await expect(
+        page
+            .locator('.bookmark-settings')
+            .getByRole('button', { name: 'Work', exact: true })
+    ).toBeVisible();
+
+    await page.goto('/settings/keybinds');
+    const section = page.locator('[data-setting="keybinds"]');
+    await section.getByRole('button', { name: 'Add keybind' }).click();
+    const action = section.locator('.settings-keybind-action button');
+    await action.click();
+    const search = page.getByRole('combobox', {
+        name: 'Search commands, folders or bookmarks',
+    });
+    await search.fill('Work');
+    await expect(
+        page.getByRole('option', {
+            name: 'Work / Projects / Deep — Open all bookmarks',
+            exact: true,
+        })
+    ).toBeVisible();
+    await page
+        .getByRole('option', { name: 'Work — Open all bookmarks', exact: true })
+        .click();
+    await section.getByRole('textbox', { name: 'Hotkey' }).fill('w');
+    await expect(section.getByRole('textbox', { name: 'Hotkey' })).toHaveValue(
+        'W'
+    );
+    await page.reload();
+    await expect(action).toContainText('Work — Open all bookmarks');
+    await expect(section.getByRole('textbox', { name: 'Hotkey' })).toHaveValue(
+        'W'
+    );
+
+    await page.getByRole('button', { name: 'Back to homepage' }).click();
+    await expect(section).not.toBeVisible();
+    await page.locator('body').press('w');
+    await expect(
+        page.getByText('Open remaining folder tabs', { exact: true })
+    ).toBeVisible();
+    await expect(
+        page.locator('.quick-launch-fallback-links').getByRole('link')
+    ).toHaveCount(1);
+    await expect(
+        page
+            .locator('.quick-launch-fallback-links')
+            .getByRole('link', { name: 'Nested link' })
+    ).toHaveAttribute('href', 'https://example.com/nested');
+    expect(
+        await page.evaluate(() =>
+            JSON.parse(sessionStorage.getItem('attempted-tabs') ?? '[]')
+        )
+    ).toEqual(['https://example.com/direct', 'https://example.com/nested']);
+});

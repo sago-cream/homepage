@@ -1,3 +1,9 @@
+import type {
+    BookmarkCategoryData,
+    BookmarkFolderData,
+    BookmarkNodeData,
+} from '@/types/bookmarks';
+import { getBookmarkRootNodes, isBookmarkFolder } from '@/utils/bookmarks';
 import { getKeyboardKey, getLatinKeySequenceAlias } from '@/utils/keyboard';
 
 export interface Keybind {
@@ -5,6 +11,31 @@ export interface Keybind {
     target: string;
     key: string;
 }
+
+interface KeybindFolder {
+    folder: BookmarkFolderData;
+    pathLabel: string;
+}
+
+const collectKeybindFolders = (
+    nodes: readonly BookmarkNodeData[],
+    parentPath: readonly string[]
+): KeybindFolder[] =>
+    nodes.flatMap((node) => {
+        if (!isBookmarkFolder(node)) {
+            return [];
+        }
+        const path = [...parentPath, node.title];
+        return [
+            { folder: node, pathLabel: path.join(' / ') },
+            ...collectKeybindFolders(node.children, path),
+        ];
+    });
+
+export const getKeybindFolders = (
+    bookmarkTree: readonly BookmarkCategoryData[]
+): KeybindFolder[] =>
+    collectKeybindFolders(getBookmarkRootNodes(bookmarkTree), []);
 
 export const keybindStorageKey = 'homepage.keybinds';
 export const keybindChangeEvent = 'homepage-keybinds-change';

@@ -19,11 +19,6 @@ export interface SearchSuggestionsPosition {
     width: number;
 }
 
-export interface QuickLaunchLink {
-    link: string;
-    url: string;
-}
-
 export interface SlashCommandItem {
     command: 'quick-launch';
     label: string;

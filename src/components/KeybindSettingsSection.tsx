@@ -5,7 +5,7 @@ import { Keyboard, Plus, Trash2 } from 'lucide-react';
 import type { BookmarkControls } from '@/hooks/useBookmarks';
 import { useKeybinds } from '@/hooks/useKeybinds';
 import { useLocale } from '@/hooks/useLocale';
-import { normalizeHotkey } from '@/utils/keybinds';
+import { getKeybindFolders, normalizeHotkey } from '@/utils/keybinds';
 import type { Keybind } from '@/utils/keybinds';
 import { getKeyboardKey } from '@/utils/keyboard';
 import { getSearchItems, getSlashCommandResults } from '@/utils/search';
@@ -35,7 +35,24 @@ export const KeybindSettingsSection = ({
     }, [keybinds]);
     const [error, setError] = useState<{ id?: string; message: string }>();
     const bookmarks = getSearchItems(bookmarkControls.bookmarkTree);
+    const folders = getKeybindFolders(bookmarkControls.bookmarkTree);
     const commands = getSlashCommandResults('/');
+    const actionOptions = [
+        { value: '', label: t.keybindSelectAction },
+        ...commands.map((command) => ({
+            value: `command:${command.command}`,
+            label: command.label,
+        })),
+        ...folders.map(({ folder, pathLabel }) => ({
+            value: `folder:${folder.id}`,
+            label: `${pathLabel} — ${t.keybindOpenFolder}`,
+        })),
+        ...bookmarks.map((bookmark) => ({
+            value: `bookmark:${bookmark.id}`,
+            label: `${bookmark.title} — ${bookmark.pathLabel}`,
+            searchText: `${bookmark.title} ${bookmark.url} ${bookmark.pathLabel}`,
+        })),
+    ];
     const save = (next: readonly Keybind[]) => {
         setError(
             saveKeybinds(next) ? undefined : { message: t.keybindSaveFailed }
@@ -105,12 +122,17 @@ export const KeybindSettingsSection = ({
                         </>
                     ) : undefined}
                     {keybinds.map((binding, index) => {
-                        const missingBookmark =
-                            binding.target.startsWith('bookmark:') &&
-                            !bookmarks.some(
-                                (bookmark) =>
-                                    `bookmark:${bookmark.id}` === binding.target
+                        const isMissingAction =
+                            (binding.target.startsWith('folder:') ||
+                                binding.target.startsWith('bookmark:')) &&
+                            !actionOptions.some(
+                                (option) => option.value === binding.target
                             );
+                        const unavailableLabel = binding.target.startsWith(
+                            'folder:'
+                        )
+                            ? t.keybindFolderUnavailable
+                            : t.keybindBookmarkUnavailable;
                         return (
                             <div
                                 className='settings-row settings-keybind-row'
@@ -129,24 +151,12 @@ export const KeybindSettingsSection = ({
                                         labelledBy={`keybind-action-${binding.id}-label`}
                                         value={binding.target}
                                         options={[
-                                            {
-                                                value: '',
-                                                label: t.keybindSelectAction,
-                                            },
-                                            ...commands.map((command) => ({
-                                                value: `command:${command.command}`,
-                                                label: command.label,
-                                            })),
-                                            ...bookmarks.map((bookmark) => ({
-                                                value: `bookmark:${bookmark.id}`,
-                                                label: `${bookmark.title} — ${bookmark.pathLabel}`,
-                                                searchText: `${bookmark.title} ${bookmark.url} ${bookmark.pathLabel}`,
-                                            })),
-                                            ...(missingBookmark
+                                            ...actionOptions,
+                                            ...(isMissingAction
                                                 ? [
                                                       {
                                                           value: binding.target,
-                                                          label: t.keybindBookmarkUnavailable,
+                                                          label: unavailableLabel,
                                                           disabled: true,
                                                       },
                                                   ]

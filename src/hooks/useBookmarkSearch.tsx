@@ -10,13 +10,13 @@ import {
 import type React from 'react';
 
 import { useKeybinds } from '@/hooks/useKeybinds';
-import type { BookmarkCategoryData } from '@/types/bookmarks';
-import { getHotkey } from '@/utils/keybinds';
+import type { BookmarkCategoryData, BookmarkLinkData } from '@/types/bookmarks';
+import { getBookmarkLinks } from '@/utils/bookmarks';
+import { getHotkey, getKeybindFolders } from '@/utils/keybinds';
 import { getKeyboardKey } from '@/utils/keyboard';
 import { getQuickLaunchBookmarks } from '@/utils/quickLaunch';
 import type {
     LinkItem,
-    QuickLaunchLink,
     SearchSuggestionsPosition,
     SlashCommandItem,
 } from '@/utils/search';
@@ -28,6 +28,20 @@ import {
     isSameSearchSuggestionsPosition,
     isSlashCommandSearch,
 } from '@/utils/search';
+
+interface BlockedTabLaunch {
+    bookmarks: BookmarkLinkData[];
+    source: 'folder' | 'quick-launch';
+}
+
+const openBookmarkTab = (bookmark: BookmarkLinkData): boolean => {
+    const openedTab = globalThis.open(bookmark.url, '_blank');
+    if (openedTab) {
+        openedTab.opener = undefined;
+        return true;
+    }
+    return false;
+};
 
 const defaultMotionTrackingMs = 2000;
 const quickLaunchWindowOffsetHours = 8;
@@ -124,9 +138,9 @@ export const useBookmarkSearch = (
     bookmarkTree: readonly BookmarkCategoryData[],
     bookmarksLoading = false
 ): {
-    blockedQuickLaunchLinks: QuickLaunchLink[];
+    blockedTabLaunch: BlockedTabLaunch | undefined;
     clearSearch: () => void;
-    clearBlockedQuickLaunchLinks: () => void;
+    clearBlockedTabLaunch: () => void;
     executeSlashCommand: (command: SlashCommandItem) => void;
     focusSearchInput: () => void;
     googleSearchResultIndex: number;
@@ -164,9 +178,8 @@ export const useBookmarkSearch = (
     const [inputFocused, setInputFocused] = useState(false);
     const [searchValue, setSearchValue] = useState('');
     const [searchKeySequence, setSearchKeySequence] = useState('');
-    const [blockedQuickLaunchLinks, setBlockedQuickLaunchLinks] = useState<
-        QuickLaunchLink[]
-    >([]);
+    const [blockedTabLaunch, setBlockedTabLaunch] =
+        useState<BlockedTabLaunch>();
     const [requestedSearchResultIndex, setRequestedSearchResultIndex] =
         useState<number | undefined>(undefined);
     const [searchSuggestionsPosition, setSearchSuggestionsPosition] = useState<
@@ -235,7 +248,7 @@ export const useBookmarkSearch = (
     const searchInputValue = searchValue;
 
     const executeQuickLaunchCommand = useCallback(() => {
-        const nextBlockedLinks: QuickLaunchLink[] = [];
+        const nextBlockedLinks: BookmarkLinkData[] = [];
         const windowKey = getQuickLaunchWindowKey();
 
         for (const bookmark of getQuickLaunchBookmarks(bookmarkTree)) {
@@ -243,18 +256,11 @@ export const useBookmarkSearch = (
             if (!shouldOpenQuickLaunchLink(link, windowKey)) {
                 continue;
             }
-
-            const openedTab = globalThis.open(bookmark.url, '_blank');
-            if (openedTab) {
-                openedTab.opener = undefined;
+            if (openBookmarkTab(bookmark)) {
                 recordOpenedQuickLaunchLink(link, windowKey);
-                continue;
+            } else {
+                nextBlockedLinks.push(bookmark);
             }
-
-            nextBlockedLinks.push({
-                link,
-                url: bookmark.url,
-            });
         }
 
         if (nextBlockedLinks.length === 0) {
@@ -263,7 +269,11 @@ export const useBookmarkSearch = (
             });
         }
 
-        setBlockedQuickLaunchLinks(nextBlockedLinks);
+        setBlockedTabLaunch(
+            nextBlockedLinks.length > 0
+                ? { bookmarks: nextBlockedLinks, source: 'quick-launch' }
+                : undefined
+        );
     }, [bookmarkTree]);
 
     const executeSlashCommand = useCallback(
@@ -304,13 +314,34 @@ export const useBookmarkSearch = (
             } else if (bookmark) {
                 event.preventDefault();
                 globalThis.location.href = bookmark.url;
+            } else if (binding.target.startsWith('folder:')) {
+                const match = getKeybindFolders(bookmarkTree).find(
+                    ({ folder }) => `folder:${folder.id}` === binding.target
+                );
+                if (match) {
+                    event.preventDefault();
+                    const blocked = getBookmarkLinks(
+                        match.folder.children
+                    ).filter((item) => !openBookmarkTab(item));
+                    setBlockedTabLaunch(
+                        blocked.length > 0
+                            ? { bookmarks: blocked, source: 'folder' }
+                            : undefined
+                    );
+                }
             }
         };
         globalThis.addEventListener('keydown', handleHotkey);
         return () => {
             globalThis.removeEventListener('keydown', handleHotkey);
         };
-    }, [bookmarksLoading, executeSlashCommand, flattenedSearchItems, keybinds]);
+    }, [
+        bookmarksLoading,
+        bookmarkTree,
+        executeSlashCommand,
+        flattenedSearchItems,
+        keybinds,
+    ]);
 
     const updateSearchSuggestionsPosition = useCallback(() => {
         const rect =
@@ -612,7 +643,7 @@ export const useBookmarkSearch = (
                 e.preventDefault();
                 setSearchValue('/');
                 setSearchKeySequence('/');
-                setBlockedQuickLaunchLinks([]);
+                setBlockedTabLaunch(undefined);
                 setInputFocused(true);
                 focusSearchInput();
             }
@@ -662,13 +693,13 @@ export const useBookmarkSearch = (
                 setSearchKeySequence('');
             }
             setRequestedSearchResultIndex(undefined);
-            setBlockedQuickLaunchLinks([]);
+            setBlockedTabLaunch(undefined);
         },
         []
     );
 
-    const clearBlockedQuickLaunchLinks = useCallback(() => {
-        setBlockedQuickLaunchLinks([]);
+    const clearBlockedTabLaunch = useCallback(() => {
+        setBlockedTabLaunch(undefined);
     }, []);
 
     const handleSearchFocus = useCallback(() => {
@@ -684,9 +715,9 @@ export const useBookmarkSearch = (
     }, [googleSearchResultIndex]);
 
     return {
-        blockedQuickLaunchLinks,
+        blockedTabLaunch,
         clearSearch,
-        clearBlockedQuickLaunchLinks,
+        clearBlockedTabLaunch,
         executeSlashCommand,
         focusSearchInput,
         googleSearchResultIndex,

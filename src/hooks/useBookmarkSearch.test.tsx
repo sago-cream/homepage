@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { keybindStorageKey } from '@/utils/keybinds';
 import { useBookmarkSearch } from './useBookmarkSearch';
 
-test('search respects native controls and handles Zhuyin hotkeys and slash commands', async () => {
+test('search respects native controls and handles Zhuyin hotkeys, folder keybinds and slash commands', async () => {
     const browser = new Window({ url: 'https://example.com' });
     const opened: string[] = [];
     let isCompactViewport = false;
@@ -44,6 +44,10 @@ test('search respects native controls and handles Zhuyin hotkeys and slash comma
         keybindStorageKey,
         JSON.stringify([
             { id: 'quick-launch', target: 'command:quick-launch', key: 'f' },
+            { id: 'folder', target: 'folder:category', key: 'w' },
+            { id: 'nested-folder', target: 'folder:nested', key: 'n' },
+            { id: 'empty-folder', target: 'folder:empty', key: 'e' },
+            { id: 'missing-folder', target: 'folder:missing', key: 'm' },
         ])
     );
     const feed = {
@@ -53,12 +57,44 @@ test('search respects native controls and handles Zhuyin hotkeys and slash comma
         url: 'https://github.com',
         feed: true,
     };
+    const nestedBookmark = {
+        id: 'nested-link',
+        title: 'Nested link',
+        type: 'link' as const,
+        url: 'https://example.org/nested',
+    };
+    const unrelatedBookmark = {
+        id: 'unrelated-link',
+        title: 'Unrelated link',
+        type: 'link' as const,
+        url: 'https://example.org/unrelated',
+    };
     const bookmarks = [
         {
             id: 'category',
             category: 'QuickLaunch',
-            children: [feed],
-            links: [feed],
+            children: [
+                feed,
+                {
+                    id: 'nested',
+                    type: 'folder' as const,
+                    title: 'Nested',
+                    children: [nestedBookmark],
+                },
+                {
+                    id: 'empty',
+                    type: 'folder' as const,
+                    title: 'Empty',
+                    children: [],
+                },
+            ],
+            links: [feed, nestedBookmark],
+        },
+        {
+            id: 'other',
+            category: 'Other',
+            children: [unrelatedBookmark],
+            links: [unrelatedBookmark],
         },
     ];
     let search!: ReturnType<typeof useBookmarkSearch>;
@@ -210,6 +246,25 @@ test('search respects native controls and handles Zhuyin hotkeys and slash comma
         expect(search.slashCommandResults).toHaveLength(1);
         await press(input, { key: 'Enter' });
         expect(opened).toHaveLength(4);
+
+        await press(document.body, { key: 'w' });
+        expect(opened.slice(4)).toEqual([feed.url, nestedBookmark.url]);
+        expect(search.blockedTabLaunch).toEqual({
+            source: 'folder',
+            bookmarks: [feed, nestedBookmark],
+        });
+        await press(document.body, { key: 'n' });
+        expect(opened.slice(6)).toEqual([nestedBookmark.url]);
+        expect(search.blockedTabLaunch).toEqual({
+            source: 'folder',
+            bookmarks: [nestedBookmark],
+        });
+        await press(input, { key: 'w' });
+        await press(document.body, { key: 'w', ctrlKey: true });
+        await press(document.body, { key: 'm' });
+        await press(document.body, { key: 'e' });
+        expect(opened).toHaveLength(7);
+        expect(search.blockedTabLaunch).toBeUndefined();
     } finally {
         await act(async () => {
             root.unmount();
