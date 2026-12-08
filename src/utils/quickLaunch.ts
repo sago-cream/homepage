@@ -83,32 +83,6 @@ export const setQuickLaunchDailyReset = (
         bookmark.id === id ? { ...bookmark, dailyResetTime: time } : bookmark
     );
 
-const updateQuickLaunchNodes = (
-    nodes: readonly BookmarkNodeData[],
-    quickLaunchOrderById: ReadonlyMap<string, number>
-): BookmarkNodeData[] =>
-    nodes.map((node) => {
-        if (node.type === 'folder') {
-            return {
-                ...node,
-                children: updateQuickLaunchNodes(
-                    node.children,
-                    quickLaunchOrderById
-                ),
-            };
-        }
-
-        const feedOrder = quickLaunchOrderById.get(node.id);
-        return {
-            ...node,
-            dailyResetTime: node.dailyResetTime ?? '',
-            feed: feedOrder !== undefined,
-            ...(feedOrder === undefined
-                ? { feedOrder: undefined }
-                : { feedOrder }),
-        };
-    });
-
 export const setQuickLaunchBookmarkIds = (
     bookmarkTree: readonly BookmarkCategoryData[],
     bookmarkIds: readonly string[]
@@ -116,12 +90,13 @@ export const setQuickLaunchBookmarkIds = (
     const quickLaunchOrderById = new Map(
         bookmarkIds.map((bookmarkId, index) => [bookmarkId, index])
     );
-
-    return bookmarkTree.map((category) => ({
-        ...category,
-        children: updateQuickLaunchNodes(
-            category.children,
-            quickLaunchOrderById
-        ),
-    }));
+    return mapLinks(bookmarkTree, (bookmark) => {
+        const feedOrder = quickLaunchOrderById.get(bookmark.id);
+        return {
+            ...bookmark,
+            dailyResetTime: bookmark.dailyResetTime ?? '',
+            feed: feedOrder !== undefined,
+            feedOrder,
+        };
+    });
 };

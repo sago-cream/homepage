@@ -24,7 +24,7 @@ export const useTime = (): { time: string; date: Date; timeZone?: string } => {
         timeZone,
         time: date.toLocaleTimeString('en-US', {
             hour: '2-digit',
-            hour12: false,
+            hourCycle: 'h23',
             minute: '2-digit',
             timeZone,
         }),

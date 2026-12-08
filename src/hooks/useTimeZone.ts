@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 export const timeZoneStorageKey = 'homepage.timeZone';
+let sessionOverride: string | undefined;
 const changeEvent = 'homepage-time-zone-change';
 
 export const isTimeZone = (value: string): boolean => {
@@ -18,6 +19,9 @@ export const isTimeZone = (value: string): boolean => {
 };
 
 const getSnapshot = (): string => {
+    if (sessionOverride !== undefined) {
+        return sessionOverride;
+    }
     try {
         const value = globalThis.localStorage.getItem(timeZoneStorageKey);
         return value && isTimeZone(value) ? value : 'local';
@@ -41,10 +45,11 @@ export const setTimeZone = (value: string): void => {
     }
     try {
         globalThis.localStorage.setItem(timeZoneStorageKey, value);
-        globalThis.dispatchEvent(new Event(changeEvent));
+        sessionOverride = undefined;
     } catch {
-        // Leave the existing preference unchanged if storage is unavailable.
+        sessionOverride = value;
     }
+    globalThis.dispatchEvent(new Event(changeEvent));
 };
 
 export const useTimeZone = (): string =>

@@ -84,18 +84,20 @@ const QuickLaunchBookmarkRow: React.FC<QuickLaunchBookmarkRowProps> = ({
                     {t.quickLaunchDaily}
                 </label>
                 {bookmark.dailyResetTime && (
-                    <input
-                        className='settings-select'
-                        type='time'
-                        disabled={disabled}
-                        aria-label={t.quickLaunchResetTime}
-                        value={bookmark.dailyResetTime}
-                        onChange={(event) => {
-                            if (event.target.value) {
-                                onDailyResetChange(event.target.value);
-                            }
-                        }}
-                    />
+                    <label>
+                        {t.quickLaunchResetTime}
+                        <input
+                            className='settings-select'
+                            type='time'
+                            disabled={disabled}
+                            value={bookmark.dailyResetTime}
+                            onChange={(event) => {
+                                if (event.target.value) {
+                                    onDailyResetChange(event.target.value);
+                                }
+                            }}
+                        />
+                    </label>
                 )}
             </div>
         </div>
