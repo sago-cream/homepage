@@ -220,6 +220,7 @@
     bottom: 2rem;
     translate: -50% 0;
     width: min(28rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 4rem);
     padding: 1rem;
     border-radius: 1rem;
     background-color: var(--clr-panel-bg);
@@ -228,6 +229,7 @@
     z-index: 5;
 
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 0.75rem;
 }
 
@@ -263,12 +265,17 @@
 }
 
 .quick-launch-fallback-links {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
 
     a {
         min-height: 2.5rem;
+        max-width: 100%;
+        overflow-wrap: anywhere;
         padding: 0.5rem 0.75rem;
         border-radius: 1rem;
         background-color: var(--clr-search-suggestion-bg);

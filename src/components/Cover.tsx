@@ -74,9 +74,9 @@ const CoverContent: React.FC<CoverContentProps> = ({
     const { hideLinks } = useHideLinks();
     const [isLinkPanelLocked, setIsLinkPanelLocked] = useState(false);
     const {
-        blockedQuickLaunchLinks,
+        blockedTabLaunch,
         clearSearch,
-        clearBlockedQuickLaunchLinks,
+        clearBlockedTabLaunch,
         executeSlashCommand,
         focusSearchInput,
         googleSearchResultIndex,
@@ -192,30 +192,36 @@ const CoverContent: React.FC<CoverContentProps> = ({
                 />
             )}
 
-            {blockedQuickLaunchLinks.length > 0 && (
+            {blockedTabLaunch && (
                 <div className='quick-launch-fallback' role='status'>
                     <div className='quick-launch-fallback-header'>
-                        <span>{t.quickLaunchRemainingTabs}</span>
+                        <span>
+                            {blockedTabLaunch.source === 'folder'
+                                ? t.folderRemainingTabs
+                                : t.quickLaunchRemainingTabs}
+                        </span>
                         <button
                             className='quick-launch-fallback-close'
                             type='button'
                             aria-label='Dismiss'
-                            onClick={clearBlockedQuickLaunchLinks}
+                            onClick={clearBlockedTabLaunch}
                         >
                             <X className='icon' />
                         </button>
                     </div>
                     <div className='quick-launch-fallback-links'>
-                        {blockedQuickLaunchLinks.map(({ link, url }) => (
-                            <a
-                                key={`${link}:${url}`}
-                                href={url}
-                                target='_blank'
-                                rel='noopener noreferrer'
-                            >
-                                {link}
-                            </a>
-                        ))}
+                        {blockedTabLaunch.bookmarks.map(
+                            ({ id, title, url }) => (
+                                <a
+                                    key={id}
+                                    href={url}
+                                    target='_blank'
+                                    rel='noopener noreferrer'
+                                >
+                                    {title}
+                                </a>
+                            )
+                        )}
                     </div>
                 </div>
             )}

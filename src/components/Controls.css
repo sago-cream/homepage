@@ -5297,6 +5297,17 @@ a.bookmark-workspace-tree-item {
 
 .settings-keybinds {
     --bookmark-workspace-control-radius: 0.75rem;
+
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+    scrollbar-gutter: auto;
+}
+
+.settings-keybind-list {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 0.25rem;
 }
 
 .settings-keybind-action,
@@ -5370,6 +5381,7 @@ a.bookmark-workspace-tree-item {
     .settings-page-sidebar,
     .settings-page-navigation,
     .settings-page-section,
+    .settings-keybind-list,
     .bookmark-workspace-tree-pane,
     .bookmark-workspace-list-pane,
     .bookmark-edit-fields,
@@ -5389,6 +5401,7 @@ a.bookmark-workspace-tree-item {
     .settings-page-sidebar,
     .settings-page-navigation,
     .settings-page-section,
+    .settings-keybind-list,
     .bookmark-workspace-tree-pane,
     .bookmark-workspace-list-pane,
     .bookmark-edit-fields,
@@ -5405,6 +5418,7 @@ a.bookmark-workspace-tree-item {
     .settings-page-sidebar,
     .settings-page-navigation,
     .settings-page-section,
+    .settings-keybind-list,
     .bookmark-workspace-tree-pane,
     .bookmark-workspace-list-pane,
     .bookmark-edit-fields,
@@ -5532,14 +5546,7 @@ a.bookmark-workspace-tree-item {
     background: var(--clr-neutral-light);
 }
 .settings-keybind-footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
     padding-block: 0.75rem;
-    background: var(--clr-neutral-light);
-}
-.settings-keybinds {
-    scroll-padding-block: 3rem 5rem;
 }
 .settings-launch-dialog {
     max-height: calc(100dvh - 2rem);
