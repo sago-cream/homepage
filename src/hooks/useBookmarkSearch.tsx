@@ -172,7 +172,7 @@ export const useBookmarkSearch = (
     selectedSearchResult: LinkItem | undefined;
     trimmedSearchValue: string;
 } => {
-    const { keybinds, isLoading: keybindsLoading } = useKeybinds();
+    const { keybinds } = useKeybinds();
     const inputRef = useRef<HTMLInputElement>(null);
     const searchFormRef = useRef<HTMLFormElement>(null);
     const searchRef = useRef<HTMLDivElement>(null);
@@ -290,7 +290,6 @@ export const useBookmarkSearch = (
         const handleHotkey = (event: KeyboardEvent) => {
             if (
                 bookmarksLoading ||
-                keybindsLoading ||
                 globalThis.matchMedia('(width < 48rem)').matches ||
                 globalThis.document.querySelector(
                     '[role="dialog"][aria-modal="true"], dialog[open]'
@@ -345,7 +344,6 @@ export const useBookmarkSearch = (
         executeSlashCommand,
         flattenedSearchItems,
         keybinds,
-        keybindsLoading,
     ]);
 
     const updateSearchSuggestionsPosition = useCallback(() => {
