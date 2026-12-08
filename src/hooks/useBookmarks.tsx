@@ -640,6 +640,11 @@ export const useBookmarks = (
 
                 if (saveOperation === saveOperationRef.current) {
                     setSaveState('saved');
+                    setStatus((current) =>
+                        current?.messageKey === 'bookmarksSyncFailed'
+                            ? undefined
+                            : current
+                    );
                 }
 
                 return true;
@@ -794,8 +799,16 @@ export const useBookmarks = (
                         // The fresh remote data can still be used without caching.
                     }
                 }
+                setStatus((current) =>
+                    current?.messageKey === 'bookmarksSyncFailed'
+                        ? undefined
+                        : current
+                );
             } catch {
-                if (isCurrent) {
+                if (
+                    isCurrent &&
+                    mutationVersionRef.current === loadMutationVersion
+                ) {
                     setSaveState('error');
                     setStatus({
                         messageKey: 'bookmarksSyncFailed',
