@@ -6,6 +6,7 @@ import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { createRoot } from 'react-dom/client';
 
+import { AccountKeybindProvider } from '@/components/AccountKeybindProvider';
 import { keybindStorageKey } from '@/utils/keybinds';
 import { useBookmarkSearch } from './useBookmarkSearch';
 
@@ -14,6 +15,8 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
     const opened: string[] = [];
     let openSucceeds = false;
     let isCompactViewport = false;
+    const accountResponse = Promise.withResolvers<Response>();
+    const otherAccountResponse = Promise.withResolvers<Response>();
     const bindings = {
         window: browser,
         document: browser.document,
@@ -30,6 +33,10 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
             opened.push(url);
             return openSucceeds ? { opener: undefined } : undefined;
         },
+        fetch: async (input: string) =>
+            input.endsWith('account=a')
+                ? await accountResponse.promise
+                : await otherAccountResponse.promise,
         IS_REACT_ACT_ENVIRONMENT: true,
     };
     const originals = new Map(
@@ -276,6 +283,80 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         expect(opened.slice(7)).toEqual([feed.url]);
         await press(document.body, { key: 'w' });
         expect(opened.slice(8)).toEqual([feed.url, nestedBookmark.url]);
+
+        // Account shortcuts must work from the same account's cache without waiting for a network
+        // response on every new tab.
+        feed.dailyResetTime = '';
+        browser.localStorage.setItem(
+            'homepage.keybinds.user.a',
+            JSON.stringify([
+                { id: 'cached', target: 'command:quick-launch', key: 'q' },
+            ])
+        );
+        const showAccount = async (accountId?: string, isLoaded = true) => {
+            await act(async () => {
+                root.render(
+                    <AccountKeybindProvider
+                        accountId={accountId}
+                        isLoaded={isLoaded}
+                    >
+                        <Consumer />
+                    </AccountKeybindProvider>
+                );
+                await Promise.resolve();
+            });
+        };
+
+        await showAccount(undefined, false);
+        await press(document.body, { key: 'f' });
+        await press(document.body, { key: 'q' });
+        expect(opened).toHaveLength(10);
+
+        await showAccount('a');
+        await press(document.body, { key: 'f' });
+        await press(document.body, { key: 'q' });
+        expect(opened.slice(10)).toEqual([feed.url]);
+
+        await act(async () => {
+            accountResponse.resolve(
+                Response.json({
+                    keybinds: [
+                        {
+                            id: 'remote',
+                            target: 'command:quick-launch',
+                            key: 'r',
+                        },
+                    ],
+                })
+            );
+            await Promise.resolve();
+        });
+        await press(document.body, { key: 'q' });
+        await press(document.body, { key: 'r' });
+        expect(opened.slice(11)).toEqual([feed.url]);
+
+        await showAccount('b');
+        await press(document.body, { key: 'q' });
+        await press(document.body, { key: 'f' });
+        await press(document.body, { key: 'r' });
+        expect(opened).toHaveLength(12);
+
+        await act(async () => {
+            otherAccountResponse.resolve(
+                Response.json({
+                    keybinds: [
+                        {
+                            id: 'remote',
+                            target: 'command:quick-launch',
+                            key: 'r',
+                        },
+                    ],
+                })
+            );
+            await Promise.resolve();
+        });
+        await press(document.body, { key: 'r' });
+        expect(opened.slice(12)).toEqual([feed.url]);
     } finally {
         await act(async () => {
             root.unmount();
