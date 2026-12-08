@@ -25,6 +25,11 @@ test('keybind rows scroll independently of the heading and add button', async ({
     const add = section.getByRole('button', { name: 'Add keybind' });
     const last = section.getByRole('textbox', { name: 'Hotkey' }).last();
     await expect(last).toHaveValue('J');
+    await page.locator('.settings-page').evaluate(async (element) => {
+        await Promise.all(
+            element.getAnimations().map(async (animation) => await animation.finished)
+        );
+    });
     const headingBefore = await heading.boundingBox();
     const addBefore = await add.boundingBox();
     await last.scrollIntoViewIfNeeded();
