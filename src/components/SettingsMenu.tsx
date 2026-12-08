@@ -2,6 +2,7 @@ import React, {
     useCallback,
     useEffect,
     useLayoutEffect,
+    useMemo,
     useRef,
     useState,
 } from 'react';
@@ -59,6 +60,7 @@ import {
     writeStorageValue,
 } from '@/utils/browserStorage';
 import { showModalDialog } from '@/utils/dialog';
+import { isGlobalLocation } from '@/utils/environmentLocation';
 import {
     clearPreferenceCookie,
     writePreferenceCookie,
@@ -562,27 +564,35 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         locationDescription = t.locationTrackingFailed;
     }
 
-    const locationOptions: SettingsDropdownOption[] = taiwanLocations.map(
-        (location) => ({
-            label: getLocationLabel(location, locale),
-            searchText: getLocationLabel(location, 'en'),
-            value: location.id,
-        })
-    );
+    const locationOptions: SettingsDropdownOption[] = (
+        isGlobalLocation(selectedLocation)
+            ? [selectedLocation, ...taiwanLocations]
+            : taiwanLocations
+    ).map((location) => ({
+        label: getLocationLabel(location, locale),
+        searchText: getLocationLabel(location, 'en'),
+        value: location.id,
+    }));
 
-    const timeZoneOptions: SettingsDropdownOption[] = [
-        { value: 'local', label: t.localTimeZone },
-        ...[
-            ...new Set([
-                'UTC',
-                'Asia/Taipei',
-                timeZone,
-                ...Intl.supportedValuesOf('timeZone'),
-            ]),
-        ]
-            .filter((zone) => zone !== 'local')
-            .map((zone) => ({ value: zone, label: zone.replaceAll('_', ' ') })),
-    ];
+    const timeZoneOptions = useMemo<SettingsDropdownOption[]>(
+        () => [
+            { value: 'local', label: t.localTimeZone },
+            ...[
+                ...new Set([
+                    'UTC',
+                    'Asia/Taipei',
+                    timeZone,
+                    ...Intl.supportedValuesOf('timeZone'),
+                ]),
+            ]
+                .filter((zone) => zone !== 'local')
+                .map((zone) => ({
+                    value: zone,
+                    label: zone.replaceAll('_', ' '),
+                })),
+        ],
+        [timeZone, t.localTimeZone]
+    );
     const languageOptions: SettingsDropdownOption[] = localeOptions.map(
         (option) => ({
             label: option.label,

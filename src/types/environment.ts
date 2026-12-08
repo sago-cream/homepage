@@ -11,5 +11,7 @@ export interface AqiData {
 
 export interface WeatherData {
     weatherType: string;
+    locationName?: string;
+    source?: 'open-weather' | 'open-meteo';
     temp: number;
 }

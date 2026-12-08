@@ -13,9 +13,10 @@ const parseCoordinate = (
     min: number,
     max: number
 ): number | undefined => {
-    const parsedValue = Number.parseFloat(value ?? String(defaultValue));
+    const parsedValue = Number(value ?? String(defaultValue));
 
     if (
+        value?.trim() === '' ||
         !Number.isFinite(parsedValue) ||
         parsedValue < min ||
         parsedValue > max

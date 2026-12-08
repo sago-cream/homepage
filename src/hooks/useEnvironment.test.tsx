@@ -285,3 +285,26 @@ test('invalid network payloads preserve usable stale data', async () => {
         log.mockRestore();
     }
 });
+
+test('international location retains rounded coordinates and uses coordinate-based AQI', async () => {
+    const requests: string[] = [];
+    globalThis.fetch = mock((url: string) => {
+        requests.push(url);
+        return Promise.resolve(
+            Response.json(url.startsWith('/api/weather') ? weather : aqi)
+        );
+    }) as unknown as typeof fetch;
+    await render();
+    await act(async () => {
+        consumers[0].location.selectLocationId('global:35.6762,139.6503');
+    });
+    expect(consumers[0].weather.selectedLocation.id).toBe(
+        'global:35.68,139.65'
+    );
+    expect(browser.localStorage.getItem('homepage_location_id')).toBe(
+        'global:35.68,139.65'
+    );
+    expect(browser.document.cookie).not.toContain('global');
+    expect(requests).toContain('/api/weather?lat=35.68&lon=139.65');
+    expect(requests).toContain('/api/aqi?lat=35.68&lon=139.65');
+});

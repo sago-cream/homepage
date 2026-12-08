@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
-import type { TaiwanLocation } from '@/constants/taiwanLocations';
 import {
-    findNearestTaiwanLocation,
     findTaiwanLocation,
     findTaiwanLocationByAqiSiteName,
     findTaiwanLocationByWeatherName,
@@ -10,6 +8,13 @@ import {
 } from '@/constants/taiwanLocations';
 import { isBrowser } from '@/utils/browserEnv';
 import { readStorageValue, writeStorageValue } from '@/utils/browserStorage';
+import type { EnvironmentLocation } from '@/utils/environmentLocation';
+import {
+    getEnvironmentLocation,
+    getLocationForCoordinates,
+    isGlobalLocation,
+    isValidCoordinates,
+} from '@/utils/environmentLocation';
 
 const LOCATION_CHANGE_EVENT = 'homepage-location-change';
 const LOCATION_STORAGE_KEY = 'homepage_location_id';
@@ -43,9 +48,11 @@ function stopWatching() {
     watchId = undefined;
 }
 
-function publishLocation(location: TaiwanLocation) {
+function publishLocation(location: EnvironmentLocation) {
     writeStorageValue(LOCATION_STORAGE_KEY, location.id);
-    writeLocationCookie(location.id);
+    if (!isGlobalLocation(location)) {
+        writeLocationCookie(location.id);
+    }
     globalThis.dispatchEvent(
         new CustomEvent(LOCATION_CHANGE_EVENT, { detail: location })
     );
@@ -72,7 +79,10 @@ function startWatching() {
             if (generation !== watchGeneration) {
                 return;
             }
-            const location = findNearestTaiwanLocation(
+            if (!isValidCoordinates(coords.latitude, coords.longitude)) {
+                return;
+            }
+            const location = getLocationForCoordinates(
                 coords.latitude,
                 coords.longitude
             );
@@ -197,7 +207,7 @@ interface UseTaiwanLocationOptions {
     initialLocationId?: string;
 }
 
-function getStoredLocation(): TaiwanLocation {
+function getStoredLocation(): EnvironmentLocation {
     if (!isBrowser()) {
         return findTaiwanLocation(undefined);
     }
@@ -205,7 +215,7 @@ function getStoredLocation(): TaiwanLocation {
     const savedLocation = readStorageValue(LOCATION_STORAGE_KEY);
 
     if (savedLocation !== null) {
-        return findTaiwanLocation(savedLocation);
+        return getEnvironmentLocation(savedLocation);
     }
 
     const legacyAqiLocation = findTaiwanLocationByAqiSiteName(
@@ -232,7 +242,7 @@ function writeLocationCookie(locationId: string) {
     )}; Path=/; Max-Age=${locationCookieMaxAgeSeconds}; SameSite=Lax${secureAttribute}`;
 }
 
-function getLocationFromEvent(event: Event): TaiwanLocation | undefined {
+function getLocationFromEvent(event: Event): EnvironmentLocation | undefined {
     if (
         !(event instanceof CustomEvent) ||
         typeof event.detail !== 'object' ||
@@ -243,14 +253,14 @@ function getLocationFromEvent(event: Event): TaiwanLocation | undefined {
 
     const { id } = event.detail as { id?: unknown };
 
-    return typeof id === 'string' ? findTaiwanLocation(id) : undefined;
+    return typeof id === 'string' ? getEnvironmentLocation(id) : undefined;
 }
 
 export const useTaiwanLocation = ({
     hasInitialLocationCookie,
     initialLocationId,
 }: UseTaiwanLocationOptions = {}): {
-    selectedLocation: TaiwanLocation;
+    selectedLocation: EnvironmentLocation;
     geolocationPermission: GeolocationPermissionState;
     isGeolocationAvailable: boolean;
     isSyncingLocation: boolean;
@@ -262,7 +272,7 @@ export const useTaiwanLocation = ({
     syncCurrentLocation: () => void;
 } => {
     const [selectedLocation, setSelectedLocation] = useState(() =>
-        findTaiwanLocation(initialLocationId)
+        getEnvironmentLocation(initialLocationId)
     );
     const [geolocationPermission, setGeolocationPermission] =
         useState<GeolocationPermissionState>('pending');
@@ -271,14 +281,14 @@ export const useTaiwanLocation = ({
         getTrackingSnapshot,
         getServerTrackingSnapshot
     );
-    const selectLocation = useCallback((location: TaiwanLocation) => {
+    const selectLocation = useCallback((location: EnvironmentLocation) => {
         publishLocation(location);
         setSelectedLocation(location);
     }, []);
     const selectLocationId = useCallback(
         (locationId: string) => {
             setLocationTracking(false);
-            selectLocation(findTaiwanLocation(locationId));
+            selectLocation(getEnvironmentLocation(locationId));
         },
         [selectLocation]
     );
@@ -290,20 +300,24 @@ export const useTaiwanLocation = ({
     }, []);
 
     useEffect(() => {
-        const initialLocation = findTaiwanLocation(initialLocationId);
-        if (hasInitialLocationCookie === true) {
+        const initialLocation = getEnvironmentLocation(initialLocationId);
+        const storedLocation = getStoredLocation();
+        if (
+            hasInitialLocationCookie === true &&
+            !isGlobalLocation(storedLocation)
+        ) {
             writeStorageValue(LOCATION_STORAGE_KEY, initialLocation.id);
             return;
         }
-
-        const storedLocation = getStoredLocation();
 
         if (storedLocation.id !== initialLocation.id) {
             selectLocation(storedLocation);
             return;
         }
 
-        writeLocationCookie(initialLocation.id);
+        if (!isGlobalLocation(initialLocation)) {
+            writeLocationCookie(initialLocation.id);
+        }
     }, [hasInitialLocationCookie, initialLocationId, selectLocation]);
 
     useEffect(() => {
