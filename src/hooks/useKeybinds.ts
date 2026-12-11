@@ -22,9 +22,10 @@ const subscribe = (callback: () => void) => {
 };
 const getSnapshot = () => {
     try {
-        return globalThis.localStorage.getItem(keybindStorageKey) ?? undefined;
+        return globalThis.localStorage.getItem(keybindStorageKey);
     } catch {
-        return undefined;
+        // eslint-disable-next-line unicorn/no-null -- Distinguish a missing browser value from the server snapshot.
+        return null;
     }
 };
 const getServerSnapshot = () => undefined;
@@ -64,7 +65,12 @@ export const useBrowserKeybinds = (): KeybindControls => {
         getServerSnapshot
     );
     const keybinds = useMemo(() => parseKeybinds(stored), [stored]);
-    return { keybinds, saveKeybinds, canEdit: true };
+    return {
+        keybinds,
+        saveKeybinds,
+        canEdit: stored !== undefined,
+        isLoading: stored === undefined,
+    };
 };
 
 export const useKeybinds = (): KeybindControls => {

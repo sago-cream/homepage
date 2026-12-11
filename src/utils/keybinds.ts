@@ -39,6 +39,8 @@ export const getKeybindFolders = (
 
 export const keybindStorageKey = 'homepage.keybinds';
 export const keybindChangeEvent = 'homepage-keybinds-change';
+export const hotkeyIgnoredTargetSelector =
+    'input, textarea, select, [contenteditable], [role="dialog"], dialog';
 
 export const normalizeHotkey = (value: string): string | undefined => {
     const key = getLatinKeySequenceAlias(value) ?? value;
@@ -105,9 +107,7 @@ export const getHotkey = (event: KeyboardEvent): string | undefined => {
     if (
         target instanceof HTMLElement &&
         (target.isContentEditable ||
-            target.closest(
-                'input, textarea, select, [contenteditable], [role="dialog"], dialog'
-            ))
+            target.closest(hotkeyIgnoredTargetSelector))
     ) {
         return undefined;
     }
