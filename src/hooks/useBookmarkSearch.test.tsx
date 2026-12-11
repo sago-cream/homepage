@@ -1,4 +1,5 @@
 /* eslint-disable no-await-in-loop -- Keyboard cases run sequentially against one mounted search field. */
+import { runInNewContext } from 'node:vm';
 import { act } from 'react';
 import type { ChangeEvent } from 'react';
 import { expect, test } from 'bun:test';
@@ -40,6 +41,9 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
                 ? await accountResponse.promise
                 : await otherAccountResponse.promise,
         IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const installStartupHotkey = () => {
+        runInNewContext(getStartupHotkeyScript(true), bindings);
     };
     const originals = new Map(
         Object.keys(bindings).map((key) => [
@@ -319,7 +323,7 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
 
         // The shell receives the shortcut while authentication is still pending.
         browser.localStorage.setItem('homepage.bookmarks.active-user', 'a');
-        browser.eval(getStartupHotkeyScript(true));
+        installStartupHotkey();
         await press(document.body, { key: 'q' });
         expect(opened).toHaveLength(10);
         await showAccount('a');
@@ -370,14 +374,14 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         // A press captured for the previous account must not launch even when the newly
         // authenticated account uses the exact same letter.
         await showAccount(undefined, false);
-        browser.eval(getStartupHotkeyScript(true));
+        installStartupHotkey();
         await press(document.body, { key: 'r' });
         await showAccount('b');
         expect(opened).toHaveLength(13);
 
         // Cached bindings may be available before bookmarks have finished loading.
         browser.localStorage.setItem('homepage.bookmarks.active-user', 'b');
-        browser.eval(getStartupHotkeyScript(true));
+        installStartupHotkey();
         bookmarksLoading = true;
         await showAccount('b');
         await press(document.body, { key: 'r' });
@@ -389,7 +393,7 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         // Typing into a focused field or moving on from a queued shortcut must not result in a
         // delayed launch.
         await showAccount(undefined, false);
-        browser.eval(getStartupHotkeyScript(true));
+        installStartupHotkey();
         const pendingInput = document.querySelector('input');
         if (!pendingInput) {
             throw new Error('Missing search input');
@@ -398,7 +402,7 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         await showAccount('b');
         expect(opened).toHaveLength(14);
         await showAccount(undefined, false);
-        browser.eval(getStartupHotkeyScript(true));
+        installStartupHotkey();
         await press(document.body, { key: 'r' });
         await press(document.body, { key: 'Escape' });
         await showAccount('b');
