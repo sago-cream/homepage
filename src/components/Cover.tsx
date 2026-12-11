@@ -244,7 +244,7 @@ const CoverContent: React.FC<CoverContentProps> = ({
                 </div>
             )}
 
-            <Suspense fallback={undefined}>
+            <Suspense key={accountId ?? 'guest'} fallback={undefined}>
                 <RoutedSettings
                     bookmarkControls={bookmarkControls}
                     initialPreferences={initialPreferences}

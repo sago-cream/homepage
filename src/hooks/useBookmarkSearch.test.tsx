@@ -44,6 +44,7 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
     };
     const installStartupHotkey = () => {
         runInNewContext(getStartupHotkeyScript(true), bindings);
+        globalThis.window.__homepageFinishStartupSearch?.();
     };
     const originals = new Map(
         Object.keys(bindings).map((key) => [
@@ -125,6 +126,7 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
                     onChange={search.handleSearchChange}
                     onKeyDown={search.handleSearchKeyDown}
                     onFocus={search.handleSearchFocus}
+                    onBlur={search.handleSearchBlur}
                 />
             </form>
         );
@@ -263,6 +265,11 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         expect(search.slashCommandResults).toHaveLength(1);
         await press(input, { key: 'Enter' });
         expect(opened).toHaveLength(4);
+        await act(async () => {
+            input.blur();
+            search.handleSearchBlur();
+            await Promise.resolve();
+        });
 
         await press(document.body, { key: 'w' });
         expect(opened.slice(4)).toEqual([feed.url, nestedBookmark.url]);
@@ -407,6 +414,25 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         await press(document.body, { key: 'Escape' });
         await showAccount('b');
         expect(opened).toHaveLength(14);
+
+        // Resolving auth while a user is searching must preserve the live input and never turn the
+        // next typed letter into an account shortcut.
+        await showAccount(undefined, false);
+        await press(document.body, { key: ' ' });
+        const focusedInput = container.querySelector('input');
+        expect(document.activeElement === focusedInput).toBe(true);
+        await change('search');
+        await showAccount('b');
+        expect(document.activeElement === focusedInput).toBe(true);
+        expect(search.searchInputValue).toBe('search');
+        await press(document.body, { key: 'r' });
+        expect(opened).toHaveLength(14);
+        if (!focusedInput) {
+            throw new Error('Missing focused search input');
+        }
+        await press(focusedInput, { key: 'Escape' });
+        await press(document.body, { key: 'r' });
+        expect(opened.slice(14)).toEqual([feed.url]);
     } finally {
         await act(async () => {
             root.unmount();

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { KeybindContext, useBrowserKeybinds } from '@/hooks/useKeybinds';
@@ -32,13 +38,18 @@ const readAccountKeybinds = async (response: Response): Promise<Keybind[]> => {
     return keybinds;
 };
 
+interface AccountControls {
+    accountId: string;
+    controls: KeybindControls;
+}
+
 function SignedInKeybinds({
     accountId,
-    children,
+    onControlsChange,
 }: {
     accountId: string;
-    children: ReactNode;
-}): ReactElement {
+    onControlsChange: (value: AccountControls | undefined) => void;
+}): ReactNode {
     const storageKey = accountStorageKey(accountId);
     const endpoint = `/api/keybinds?${new URLSearchParams({ account: accountId })}`;
     const [keybinds, setKeybinds] = useState(() =>
@@ -196,7 +207,7 @@ function SignedInKeybinds({
         };
     }, [canEdit, endpoint, isSaving, storageKey, syncError]);
 
-    const retry = () => {
+    const retry = useCallback(() => {
         setSyncError(false);
         if (canEdit) {
             saveKeybinds(keybinds);
@@ -204,11 +215,12 @@ function SignedInKeybinds({
             setIsLoading(true);
             setLoadAttempt((attempt) => attempt + 1);
         }
-    };
+    }, [canEdit, keybinds, saveKeybinds]);
 
-    return (
-        <KeybindContext.Provider
-            value={{
+    useLayoutEffect(() => {
+        onControlsChange({
+            accountId,
+            controls: {
                 keybinds,
                 saveKeybinds,
                 canEdit,
@@ -217,11 +229,25 @@ function SignedInKeybinds({
                 syncError,
                 retry,
                 browserKeybinds,
-            }}
-        >
-            {children}
-        </KeybindContext.Provider>
-    );
+            },
+        });
+        return () => {
+            onControlsChange(undefined);
+        };
+    }, [
+        accountId,
+        browserKeybinds,
+        canEdit,
+        isLoading,
+        isSaving,
+        keybinds,
+        onControlsChange,
+        retry,
+        saveKeybinds,
+        syncError,
+    ]);
+
+    return undefined;
 }
 
 export function AccountKeybindProvider({
@@ -233,19 +259,30 @@ export function AccountKeybindProvider({
     isLoaded: boolean;
     children: ReactNode;
 }): ReactElement {
+    const [accountControls, setAccountControls] = useState<AccountControls>();
+    let controls: KeybindControls | undefined;
     if (!isLoaded) {
-        return (
-            <KeybindContext.Provider value={pendingControls}>
-                {children}
-            </KeybindContext.Provider>
-        );
+        controls = pendingControls;
+    } else if (accountId) {
+        controls =
+            accountControls?.accountId === accountId
+                ? accountControls.controls
+                : pendingControls;
     }
-    if (accountId) {
-        return (
-            <SignedInKeybinds key={accountId} accountId={accountId}>
-                {children}
-            </SignedInKeybinds>
-        );
-    }
-    return <>{children}</>;
+
+    // Reset the account-specific synchronization controller, not the homepage. Replacing the
+    // provider's children during auth resolution would remove the focused search input and send the
+    // next keystroke to the global shortcuts.
+    return (
+        <KeybindContext.Provider value={controls}>
+            {children}
+            {isLoaded && accountId && (
+                <SignedInKeybinds
+                    key={accountId}
+                    accountId={accountId}
+                    onControlsChange={setAccountControls}
+                />
+            )}
+        </KeybindContext.Provider>
+    );
 }

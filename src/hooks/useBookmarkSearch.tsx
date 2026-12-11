@@ -13,8 +13,12 @@ import { useKeybinds } from '@/hooks/useKeybinds';
 import type { BookmarkCategoryData, BookmarkLinkData } from '@/types/bookmarks';
 import { getBookmarkLinks } from '@/utils/bookmarks';
 import { getDailyLaunchWindow, isDailyResetTime } from '@/utils/dailyLaunch';
-import { getHotkey, getKeybindFolders } from '@/utils/keybinds';
-import { getKeyboardKey } from '@/utils/keyboard';
+import {
+    getHotkey,
+    getKeybindFolders,
+    searchIgnoredTargetSelector,
+} from '@/utils/keybinds';
+import { getKeyboardKey, getLatinKeySequenceAlias } from '@/utils/keyboard';
 import { getQuickLaunchBookmarks } from '@/utils/quickLaunch';
 import type {
     LinkItem,
@@ -288,9 +292,22 @@ export const useBookmarkSearch = (
     );
 
     useLayoutEffect(() => {
+        globalThis.window.__homepageFinishStartupSearch?.();
+        const input = inputRef.current;
+        if (input && globalThis.document.activeElement === input) {
+            setInputFocused(true);
+            setSearchValue(input.value);
+            setSearchKeySequence(
+                getLatinKeySequenceAlias(input.value) ?? input.value
+            );
+        }
+    }, []);
+
+    useLayoutEffect(() => {
         const handleHotkey = (event: KeyboardEvent) => {
             if (
                 bookmarksLoading ||
+                inputRef.current === globalThis.document.activeElement ||
                 globalThis.matchMedia('(width < 48rem)').matches ||
                 globalThis.document.querySelector(
                     '[role="dialog"][aria-modal="true"], dialog[open]'
@@ -638,19 +655,21 @@ export const useBookmarkSearch = (
         inputRef.current?.focus({ preventScroll: true });
     }, []);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             const { target } = e;
             const isInteractiveTarget =
                 target instanceof HTMLElement &&
                 (target.isContentEditable ||
-                    target.closest(
-                        'input, textarea, select, button, a[href], summary, [contenteditable], [role="dialog"], dialog, [role="button"], [role="menu"], [role="listbox"], [role="combobox"], [role="slider"], [role="tablist"], [role="tree"]'
-                    ) !== null);
+                    target.closest(searchIgnoredTargetSelector) !== null);
 
             if (
-                inputFocused ||
+                inputRef.current === globalThis.document.activeElement ||
                 isInteractiveTarget ||
+                globalThis.location.pathname !== '/' ||
+                globalThis.document.querySelector(
+                    '[role="dialog"][aria-modal="true"], dialog[open]'
+                ) ||
                 e.defaultPrevented ||
                 e.repeat ||
                 e.isComposing ||
@@ -663,7 +682,6 @@ export const useBookmarkSearch = (
 
             if (e.key === ' ' && !e.shiftKey) {
                 e.preventDefault();
-                setInputFocused(true);
                 focusSearchInput();
                 return;
             }
@@ -673,7 +691,6 @@ export const useBookmarkSearch = (
                 setSearchValue('/');
                 setSearchKeySequence('/');
                 setBlockedTabLaunch(undefined);
-                setInputFocused(true);
                 focusSearchInput();
             }
         };
@@ -682,7 +699,7 @@ export const useBookmarkSearch = (
         return () => {
             globalThis.removeEventListener('keydown', handleKeyDown);
         };
-    }, [focusSearchInput, inputFocused]);
+    }, [focusSearchInput]);
 
     const handleSubmit = useCallback(
         (e: React.FormEvent) => {
