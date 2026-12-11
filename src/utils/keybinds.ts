@@ -42,6 +42,8 @@ export const keybindChangeEvent = 'homepage-keybinds-change';
 export const hotkeyIgnoredTargetSelector =
     'input, textarea, select, [contenteditable], [role="dialog"], dialog';
 
+export const searchIgnoredTargetSelector = `${hotkeyIgnoredTargetSelector}, button, a[href], summary, [role="button"], [role="menu"], [role="listbox"], [role="combobox"], [role="slider"], [role="tablist"], [role="tree"]`;
+
 export const normalizeHotkey = (value: string): string | undefined => {
     const key = getLatinKeySequenceAlias(value) ?? value;
     return key === '' || /^[a-z]$/i.test(key) ? key.toLowerCase() : undefined;

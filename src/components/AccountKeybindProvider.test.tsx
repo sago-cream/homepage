@@ -70,9 +70,11 @@ test('account keybinds synchronize, serialize saves and never switch into guest 
     let controls!: ReturnType<typeof useKeybinds>;
     const Consumer = () => {
         controls = useKeybinds();
-        return <span />;
+        return <input defaultValue='search query' />;
     };
-    const root = createRoot(document.createElement('div'));
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
     const show = async (accountId?: string, isLoaded = true) => {
         await act(async () => {
             root.render(
@@ -90,10 +92,17 @@ test('account keybinds synchronize, serialize saves and never switch into guest 
         await show(undefined, false);
         expect(controls.keybinds).toEqual([]);
         expect(controls.canEdit).toBe(false);
+        const input = container.querySelector('input');
+        if (!input) {
+            throw new Error('Missing consumer input');
+        }
+        input.focus();
         await show();
         expect(controls.keybinds).toEqual([guest]);
+        expect(document.activeElement === input).toBe(true);
 
         await show('a');
+        expect(document.activeElement === input).toBe(true);
         expect(controls.keybinds).toEqual([first]);
         expect(controls.browserKeybinds).toEqual([guest]);
         await act(async () => {
@@ -117,6 +126,7 @@ test('account keybinds synchronize, serialize saves and never switch into guest 
             await Promise.resolve();
         });
         await show('b');
+        expect(document.activeElement === input).toBe(true);
         expect(controls.keybinds).toEqual([second]);
         await act(async () => {
             pending.resolve(Response.json({ keybinds: [first] }));
@@ -129,12 +139,14 @@ test('account keybinds synchronize, serialize saves and never switch into guest 
             )
         ).toHaveLength(2);
         await show();
+        expect(document.activeElement === input).toBe(true);
         expect(controls.keybinds).toEqual([guest]);
     } finally {
         await act(async () => {
             root.unmount();
             await Promise.resolve();
         });
+        container.remove();
         globalThis.fetch = originalFetch;
         await browser.happyDOM.close();
         for (const [key, descriptor] of originals) {

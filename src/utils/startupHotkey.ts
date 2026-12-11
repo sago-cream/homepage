@@ -1,5 +1,9 @@
 import { activeBookmarkUserStorageKey } from './browserStorage';
-import { getHotkey, hotkeyIgnoredTargetSelector } from './keybinds';
+import {
+    getHotkey,
+    hotkeyIgnoredTargetSelector,
+    searchIgnoredTargetSelector,
+} from './keybinds';
 
 interface StartupHotkey {
     event: KeyboardEvent;
@@ -9,6 +13,7 @@ interface StartupHotkey {
 
 declare global {
     interface Window {
+        __homepageFinishStartupSearch?: () => void;
         __homepageStartupHotkey?: () => StartupHotkey | undefined;
     }
 }
@@ -21,11 +26,40 @@ export const getStartupHotkeyScript = (hasAuth: boolean): string => `
     if (location.pathname !== '/') return;
     var pending;
     var clear = function () { pending = undefined; };
+    // Search must receive focus before the next key, even if React has not hydrated.
+    var openSearch = function (event) {
+        if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+            location.pathname !== '/' ||
+            (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest(${JSON.stringify(searchIgnoredTargetSelector)}))) ||
+            document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return;
+        var slash = event.key === '/' || event.key === 'ㄥ' ||
+            ((event.key === 'Process' || event.key === 'Unidentified') && event.code === 'Slash');
+        if (!slash && (event.key !== ' ' || event.shiftKey)) return;
+        var input = document.querySelector('.search-input');
+        if (!input) return;
+        clear();
+        event.preventDefault();
+        input.focus({ preventScroll: true });
+        if (slash) input.value = '/';
+    };
+    var clickSearch = function (event) {
+        if (event.defaultPrevented || location.pathname !== '/') return;
+        var form = event.target.closest?.('.search-form');
+        form?.querySelector('.search-input')?.focus({ preventScroll: true });
+    };
+    addEventListener('keydown', openSearch);
+    addEventListener('click', clickSearch);
+    window.__homepageFinishStartupSearch = function () {
+        removeEventListener('keydown', openSearch);
+        removeEventListener('click', clickSearch);
+        delete window.__homepageFinishStartupSearch;
+    };
     var capture = function (event) {
         if (event.repeat) return;
         clear();
         if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
             (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest(${JSON.stringify(hotkeyIgnoredTargetSelector)}))) ||
+            (document.activeElement instanceof HTMLElement && (document.activeElement.isContentEditable || document.activeElement.closest(${JSON.stringify(hotkeyIgnoredTargetSelector)}))) ||
             location.pathname !== '/' || matchMedia('(width < 48rem)').matches ||
             document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return;
         try {
@@ -56,6 +90,9 @@ export const takeStartupHotkey = (scope: string): string | undefined => {
         pending?.scope !== scope ||
         Date.now() - pending.pressedAt > 5000 ||
         globalThis.location.pathname !== '/' ||
+        globalThis.document.activeElement?.closest(
+            hotkeyIgnoredTargetSelector
+        ) ||
         globalThis.matchMedia('(width < 48rem)').matches ||
         globalThis.document.querySelector(
             '[role="dialog"][aria-modal="true"], dialog[open]'

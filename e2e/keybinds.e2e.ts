@@ -1,10 +1,8 @@
 // eslint-disable-next-line import-x/no-extraneous-dependencies -- Playwright is only used for browser tests.
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-test('the first Quick Launch hotkey works before hydration', async ({
-    page,
-}, testInfo) => {
-    test.skip(testInfo.project.name === 'mobile-chromium', 'Desktop keybinds');
+const seedLaunchShortcut = async (page: Page) => {
     await page.addInitScript(() => {
         const link = {
             id: 'launch',
@@ -47,6 +45,13 @@ test('the first Quick Launch hotkey works before hydration', async ({
             return null;
         };
     });
+};
+
+test('the first Quick Launch hotkey works before hydration', async ({
+    page,
+}, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile-chromium', 'Desktop keybinds');
+    await seedLaunchShortcut(page);
     const hydration = Promise.withResolvers<undefined>();
     await page.route('**/_next/static/**/*.js', async (route) => {
         await hydration.promise;
@@ -73,6 +78,73 @@ test('the first Quick Launch hotkey works before hydration', async ({
         )
     ).toEqual(['https://example.com/launch']);
 });
+
+for (const opener of ['Space', 'Slash', 'Click'] as const) {
+    test(`rapid search typing after ${opener} never launches a startup hotkey`, async ({
+        page,
+    }, testInfo) => {
+        test.skip(
+            testInfo.project.name === 'mobile-chromium',
+            'Desktop keybinds'
+        );
+        await seedLaunchShortcut(page);
+        const hydration = Promise.withResolvers<undefined>();
+        await page.route('**/_next/static/**/*.js', async (route) => {
+            await hydration.promise;
+            await route.continue();
+        });
+        const input = page.locator('.search-input');
+        const query = opener === 'Slash' ? '/f' : 'f';
+        try {
+            await page.goto('/', { waitUntil: 'commit' });
+            await input.waitFor({ state: 'attached' });
+            await page.keyboard.press('f');
+            await (opener === 'Click'
+                ? page.locator('.search-icon').click()
+                : page.keyboard.press(opener));
+            await page.keyboard.press('f');
+            await expect(input).toBeFocused();
+            await expect(input).toHaveValue(query);
+        } finally {
+            hydration.resolve(undefined);
+        }
+
+        // The same input and query must survive the handoff to the hydrated app.
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue(query);
+        await expect(page.locator('.search')).toHaveClass(/focused/);
+        await page.keyboard.press('f');
+        await expect(input).toHaveValue(`${query}f`);
+        expect(
+            await page.evaluate(() => sessionStorage.getItem('attempted-tabs'))
+        ).toBeNull();
+
+        // Leaving search immediately restores the ordinary shortcut.
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('f');
+        await expect(
+            page.locator('.quick-launch-fallback-links')
+        ).toBeVisible();
+        expect(
+            await page.evaluate(() =>
+                JSON.parse(sessionStorage.getItem('attempted-tabs') ?? '[]')
+            )
+        ).toEqual(['https://example.com/launch']);
+
+        // Repeat the same rapid opening and typing once hydration is finished.
+        await (opener === 'Click'
+            ? page.locator('.search-icon').click()
+            : page.keyboard.press(opener));
+        await page.keyboard.press('f');
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue(query);
+        expect(
+            await page.evaluate(() =>
+                JSON.parse(sessionStorage.getItem('attempted-tabs') ?? '[]')
+            )
+        ).toEqual(['https://example.com/launch']);
+    });
+}
 
 test('keybind rows scroll independently of the heading and add button', async ({
     page,
