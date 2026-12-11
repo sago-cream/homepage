@@ -1,6 +1,79 @@
 // eslint-disable-next-line import-x/no-extraneous-dependencies -- Playwright is only used for browser tests.
 import { expect, test } from '@playwright/test';
 
+test('the first Quick Launch hotkey works before hydration', async ({
+    page,
+}, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile-chromium', 'Desktop keybinds');
+    await page.addInitScript(() => {
+        const link = {
+            id: 'launch',
+            title: 'Launch link',
+            type: 'link',
+            url: 'https://example.com/launch',
+            feed: true,
+        };
+        localStorage.setItem(
+            'homepage.bookmarks',
+            JSON.stringify({
+                categories: [
+                    {
+                        id: 'work',
+                        category: 'Work',
+                        children: [link],
+                        links: [link],
+                    },
+                ],
+                trash: [],
+            })
+        );
+        localStorage.setItem(
+            'homepage.keybinds',
+            JSON.stringify([
+                { id: 'launch', key: 'f', target: 'command:quick-launch' },
+            ])
+        );
+        globalThis.open = (url) => {
+            sessionStorage.setItem(
+                'attempted-tabs',
+                JSON.stringify([
+                    ...JSON.parse(
+                        sessionStorage.getItem('attempted-tabs') ?? '[]'
+                    ),
+                    String(url),
+                ])
+            );
+            // eslint-disable-next-line unicorn/no-null -- Simulate a blocked popup.
+            return null;
+        };
+    });
+    const hydration = Promise.withResolvers<undefined>();
+    await page.route('**/_next/static/**/*.js', async (route) => {
+        await hydration.promise;
+        await route.continue();
+    });
+    try {
+        await page.goto('/', { waitUntil: 'commit' });
+        await page.locator('.search-input').waitFor({ state: 'attached' });
+        await page.keyboard.press('f');
+        expect(
+            await page.evaluate(() => sessionStorage.getItem('attempted-tabs'))
+        ).toBeNull();
+    } finally {
+        hydration.resolve(undefined);
+    }
+    await expect(
+        page
+            .locator('.quick-launch-fallback-links')
+            .getByRole('link', { name: 'Launch link' })
+    ).toBeVisible();
+    expect(
+        await page.evaluate(() =>
+            JSON.parse(sessionStorage.getItem('attempted-tabs') ?? '[]')
+        )
+    ).toEqual(['https://example.com/launch']);
+});
+
 test('keybind rows scroll independently of the heading and add button', async ({
     page,
 }, testInfo) => {
@@ -27,7 +100,9 @@ test('keybind rows scroll independently of the heading and add button', async ({
     await expect(last).toHaveValue('J');
     await page.locator('.settings-page').evaluate(async (element) => {
         await Promise.all(
-            element.getAnimations().map(async (animation) => await animation.finished)
+            element
+                .getAnimations()
+                .map(async (animation) => await animation.finished)
         );
     });
     const headingBefore = await heading.boundingBox();

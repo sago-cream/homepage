@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 
 import { AccountKeybindProvider } from '@/components/AccountKeybindProvider';
 import { keybindStorageKey } from '@/utils/keybinds';
+import { getStartupHotkeyScript } from '@/utils/startupHotkey';
 import { useBookmarkSearch } from './useBookmarkSearch';
 
 test('search respects native controls and handles Zhuyin hotkeys, folder keybinds and slash commands', async () => {
@@ -20,6 +21,7 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
     const bindings = {
         window: browser,
         document: browser.document,
+        location: browser.location,
         HTMLElement: browser.HTMLElement,
         localStorage: browser.localStorage,
         addEventListener: browser.addEventListener.bind(browser),
@@ -107,8 +109,10 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         },
     ];
     let search!: ReturnType<typeof useBookmarkSearch>;
+    let scope = 'guest';
+    let bookmarksLoading = false;
     function Consumer() {
-        search = useBookmarkSearch(bookmarks);
+        search = useBookmarkSearch(bookmarks, bookmarksLoading, scope);
         return (
             <form ref={search.searchFormRef} onSubmit={search.handleSubmit}>
                 <input
@@ -294,6 +298,7 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
             ])
         );
         const showAccount = async (accountId?: string, isLoaded = true) => {
+            scope = accountId ?? 'guest';
             await act(async () => {
                 root.render(
                     <AccountKeybindProvider
@@ -312,9 +317,13 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         await press(document.body, { key: 'q' });
         expect(opened).toHaveLength(10);
 
+        // The shell receives the shortcut while authentication is still pending.
+        browser.localStorage.setItem('homepage.bookmarks.active-user', 'a');
+        browser.eval(getStartupHotkeyScript(true));
+        await press(document.body, { key: 'q' });
+        expect(opened).toHaveLength(10);
         await showAccount('a');
         await press(document.body, { key: 'f' });
-        await press(document.body, { key: 'q' });
         expect(opened.slice(10)).toEqual([feed.url]);
 
         await act(async () => {
@@ -357,6 +366,43 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         });
         await press(document.body, { key: 'r' });
         expect(opened.slice(12)).toEqual([feed.url]);
+
+        // A press captured for the previous account must not launch even when the newly
+        // authenticated account uses the exact same letter.
+        await showAccount(undefined, false);
+        browser.eval(getStartupHotkeyScript(true));
+        await press(document.body, { key: 'r' });
+        await showAccount('b');
+        expect(opened).toHaveLength(13);
+
+        // Cached bindings may be available before bookmarks have finished loading.
+        browser.localStorage.setItem('homepage.bookmarks.active-user', 'b');
+        browser.eval(getStartupHotkeyScript(true));
+        bookmarksLoading = true;
+        await showAccount('b');
+        await press(document.body, { key: 'r' });
+        expect(opened).toHaveLength(13);
+        bookmarksLoading = false;
+        await showAccount('b');
+        expect(opened.slice(13)).toEqual([feed.url]);
+
+        // Typing into a focused field or moving on from a queued shortcut must not result in a
+        // delayed launch.
+        await showAccount(undefined, false);
+        browser.eval(getStartupHotkeyScript(true));
+        const pendingInput = document.querySelector('input');
+        if (!pendingInput) {
+            throw new Error('Missing search input');
+        }
+        await press(pendingInput, { key: 'r' });
+        await showAccount('b');
+        expect(opened).toHaveLength(14);
+        await showAccount(undefined, false);
+        browser.eval(getStartupHotkeyScript(true));
+        await press(document.body, { key: 'r' });
+        await press(document.body, { key: 'Escape' });
+        await showAccount('b');
+        expect(opened).toHaveLength(14);
     } finally {
         await act(async () => {
             root.unmount();

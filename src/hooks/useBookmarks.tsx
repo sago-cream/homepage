@@ -17,10 +17,10 @@ import {
     serializeBrowserBookmarks,
 } from '@/utils/bookmarks';
 import { isBrowser } from '@/utils/browserEnv';
+import { activeBookmarkUserStorageKey } from '@/utils/browserStorage';
 import { migrateQuickLaunchSelection } from '@/utils/quickLaunch';
 
 const bookmarkApiPath = '/api/bookmarks';
-const activeBookmarkUserStorageKey = 'homepage.bookmarks.active-user';
 const guestBookmarkStorageKey = 'homepage.bookmarks';
 const userBookmarkStorageKeyPrefix = 'homepage.bookmarks.user';
 const bookmarkStorageVersion = 3;

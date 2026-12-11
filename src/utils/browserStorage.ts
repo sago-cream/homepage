@@ -1,3 +1,5 @@
+export const activeBookmarkUserStorageKey = 'homepage.bookmarks.active-user';
+
 // Preferences and disposable caches must not depend on storage availability.
 export const readStorageValue = (key: string): string | null => {
     try {

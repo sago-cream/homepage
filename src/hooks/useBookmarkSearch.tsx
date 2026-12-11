@@ -29,6 +29,7 @@ import {
     isSameSearchSuggestionsPosition,
     isSlashCommandSearch,
 } from '@/utils/search';
+import { takeStartupHotkey } from '@/utils/startupHotkey';
 
 interface BlockedTabLaunch {
     bookmarks: BookmarkLinkData[];
@@ -172,7 +173,7 @@ export const useBookmarkSearch = (
     selectedSearchResult: LinkItem | undefined;
     trimmedSearchValue: string;
 } => {
-    const { keybinds } = useKeybinds();
+    const { keybinds, isLoading: keybindsLoading } = useKeybinds();
     const inputRef = useRef<HTMLInputElement>(null);
     const searchFormRef = useRef<HTMLFormElement>(null);
     const searchRef = useRef<HTMLDivElement>(null);
@@ -286,7 +287,7 @@ export const useBookmarkSearch = (
         [executeQuickLaunchCommand]
     );
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const handleHotkey = (event: KeyboardEvent) => {
             if (
                 bookmarksLoading ||
@@ -335,15 +336,40 @@ export const useBookmarkSearch = (
             }
         };
         globalThis.addEventListener('keydown', handleHotkey);
+
+        // Let account and bookmark layout updates settle before consuming the initial press. A
+        // normal keydown remains synchronous once ready.
+        let current = true;
+        if (!bookmarksLoading && (!keybindsLoading || keybinds.length > 0)) {
+            queueMicrotask(() => {
+                if (!current) {
+                    return;
+                }
+                const key = takeStartupHotkey(scope);
+                if (
+                    keybinds.some(
+                        (binding) =>
+                            binding.key === key &&
+                            binding.target === 'command:quick-launch'
+                    )
+                ) {
+                    executeQuickLaunchCommand();
+                }
+            });
+        }
         return () => {
+            current = false;
             globalThis.removeEventListener('keydown', handleHotkey);
         };
     }, [
         bookmarksLoading,
         bookmarkTree,
+        executeQuickLaunchCommand,
         executeSlashCommand,
         flattenedSearchItems,
         keybinds,
+        keybindsLoading,
+        scope,
     ]);
 
     const updateSearchSuggestionsPosition = useCallback(() => {

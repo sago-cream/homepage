@@ -26,6 +26,7 @@ import {
     themeStorageKey,
 } from '@/constants/theme';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { getStartupHotkeyScript } from '@/utils/startupHotkey';
 
 const quicksand = loadQuicksand({
     display: 'swap',
@@ -297,6 +298,11 @@ export default function RootLayout({
             <head>
                 <meta name='color-scheme' content='light dark' />
                 <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+                <script
+                    dangerouslySetInnerHTML={{
+                        __html: getStartupHotkeyScript(isSupabaseConfigured()),
+                    }}
+                />
             </head>
             <body>
                 {content}
