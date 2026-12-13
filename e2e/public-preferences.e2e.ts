@@ -103,3 +103,32 @@ test('international device tracking and the timezone setting persist independent
         )
         .toBe('global:35.68,139.65');
 });
+
+test('settings dismiss one layer per Escape and leave composition to the input', async ({
+    page,
+}, testInfo) => {
+    await page.goto('/settings/preferences');
+    const language = page.locator('#language-picker');
+    await language.press('Space');
+    await expect(language).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(language).toBeFocused();
+    await expect(language).toHaveAttribute('aria-expanded', 'false');
+
+    const timezone = page.locator('#time-zone-picker');
+    await timezone.press('ArrowUp');
+    const input = page.getByRole('combobox', { name: 'Search time zones' });
+    await expect(input).toBeFocused();
+    await input.fill('Taipei');
+    await input.dispatchEvent('keydown', { key: 'Escape', isComposing: true });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Taipei');
+    await page.keyboard.press('Escape');
+    await expect(timezone).toBeFocused();
+    await timezone.dispatchEvent('keydown', { key: 'Escape', repeat: true });
+    await expect(timezone).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(
+        testInfo.project.name === 'mobile-chromium' ? '/settings' : '/'
+    );
+});

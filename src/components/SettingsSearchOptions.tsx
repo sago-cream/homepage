@@ -26,7 +26,7 @@ export const SettingsSearchOptions = ({
 }): ReactElement => {
     const { t } = useLocale();
     const [query, setQuery] = useState(initialQuery);
-    const [activeIndex, setActiveIndex] = useState(0);
+    const [requestedValue, setRequestedValue] = useState<string>();
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -37,7 +37,11 @@ export const SettingsSearchOptions = ({
                 .includes(term)
         )
     );
-    const active = results.at(activeIndex);
+    const active =
+        results.find(
+            (option) => option.value === requestedValue && !option.disabled
+        ) ?? results.find((option) => !option.disabled);
+    const activeIndex = active ? results.indexOf(active) : -1;
 
     useEffect(() => {
         inputRef.current?.focus();
@@ -54,7 +58,7 @@ export const SettingsSearchOptions = ({
                 (activeIndex + direction * step + results.length) %
                 results.length;
             if (!results[index]?.disabled) {
-                setActiveIndex(index);
+                setRequestedValue(results[index].value);
                 break;
             }
         }
@@ -80,7 +84,7 @@ export const SettingsSearchOptions = ({
                     value={query}
                     onChange={(event) => {
                         setQuery(event.target.value);
-                        setActiveIndex(0);
+                        setRequestedValue(undefined);
                     }}
                     onKeyDown={(event) => {
                         if (
@@ -111,7 +115,7 @@ export const SettingsSearchOptions = ({
                         aria-label={t.clearSearch}
                         onClick={() => {
                             setQuery('');
-                            setActiveIndex(0);
+                            setRequestedValue(undefined);
                             inputRef.current?.focus();
                         }}
                     >

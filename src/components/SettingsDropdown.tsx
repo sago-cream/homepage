@@ -165,19 +165,23 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                 id={id}
                 aria-haspopup={searchLabel ? 'dialog' : 'listbox'}
                 aria-expanded={isOpen}
-                aria-controls={`${id}-listbox`}
+                aria-controls={isOpen ? `${id}-listbox` : undefined}
                 aria-labelledby={`${labelledBy} ${id}-value`}
                 onClick={() => {
                     setInitialSearch('');
                     onOpenChange(!isOpen);
                 }}
                 onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
+                    if (isOpen && event.key === 'Escape') {
                         event.preventDefault();
                         onOpenChange(false);
                     }
 
-                    if (event.key === 'ArrowDown' && !isOpen) {
+                    if (
+                        (event.key === 'ArrowDown' ||
+                            event.key === 'ArrowUp') &&
+                        !isOpen
+                    ) {
                         event.preventDefault();
                         setInitialSearch('');
                         onOpenChange(true);
@@ -185,6 +189,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
 
                     if (
                         event.key.length === 1 &&
+                        event.key !== ' ' &&
                         !event.altKey &&
                         !event.ctrlKey &&
                         !event.metaKey
