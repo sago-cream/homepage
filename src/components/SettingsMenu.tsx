@@ -25,8 +25,7 @@ import {
     Upload,
     X,
 } from 'lucide-react';
-import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { createPortal } from 'react-dom';
 
 import { isAppLocale, localeOptions } from '@/constants/i18n';
@@ -67,6 +66,7 @@ import {
 } from '@/utils/preferenceCookies';
 import {
     getSettingsSection,
+    navigateSettings,
     settingsSectionPaths,
 } from '@/utils/settingsNavigation';
 import type { SettingsSectionId } from '@/utils/settingsNavigation';
@@ -81,6 +81,7 @@ import { QuickLaunchSettingsSection } from './QuickLaunchSettingsSection';
 import { SettingsChoice } from './SettingsChoice';
 import { SettingsDropdown } from './SettingsDropdown';
 import type { SettingsDropdownOption } from './SettingsDropdown';
+import { SettingsLink } from './SettingsLink';
 import { TooltipIconButton } from './TooltipIconButton';
 
 interface ThemeHydrationRoot extends HTMLElement {
@@ -212,7 +213,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     wallpaperControls,
 }) => {
     const pathname = usePathname();
-    const router = useRouter();
+
     const searchParams = useSearchParams();
     const routeSection = getSettingsSection(pathname);
     const selectedSection = routeSection ?? 'content';
@@ -223,12 +224,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     if (routeSection === 'content') {
         bookmarksHrefRef.current = `${pathname}${searchParams.size > 0 ? `?${searchParams.toString()}` : ''}`;
     }
-    const setSelectedSection = useCallback(
-        (section: SettingsSectionId) => {
-            router.push(settingsSectionPaths[section], { scroll: false });
-        },
-        [router]
-    );
+    const setSelectedSection = useCallback((section: SettingsSectionId) => {
+        navigateSettings(settingsSectionPaths[section]);
+    }, []);
     const {
         isSyncingLocation,
         selectLocationId,
@@ -281,9 +279,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
 
     useEffect(() => {
         if (isCompactViewport && routeSection === 'keybinds') {
-            router.replace('/settings', { scroll: false });
+            navigateSettings('/settings', true);
         }
-    }, [isCompactViewport, routeSection, router]);
+    }, [isCompactViewport, routeSection]);
 
     useLayoutEffect(() => {
         const navigation = navigationRef.current;
@@ -343,9 +341,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         } else {
             setOpenDropdownId(undefined);
             setSettingsQuery('');
-            router.push(targetPath, { scroll: false });
+            navigateSettings(targetPath);
         }
-    }, [router, setMenuOpen]);
+    }, [setMenuOpen]);
 
     const requestSettingsNavigation = useCallback(
         (targetPath?: string) => {
@@ -867,7 +865,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                                                             section.id;
 
                                                     return (
-                                                        <Link
+                                                        <SettingsLink
                                                             className='settings-page-sidebar-button'
                                                             key={section.id}
                                                             data-section={
@@ -882,7 +880,6 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                                                                               .id
                                                                       ]
                                                             }
-                                                            scroll={false}
                                                             aria-current={
                                                                 isSelected
                                                                     ? 'page'
@@ -905,7 +902,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                                                                 className='settings-section-chevron'
                                                                 aria-hidden
                                                             />
-                                                        </Link>
+                                                        </SettingsLink>
                                                     );
                                                 }
                                             )}

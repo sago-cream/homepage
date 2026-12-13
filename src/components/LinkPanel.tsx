@@ -3,6 +3,7 @@ import { FloatingTree } from '@floating-ui/react';
 import { Moon, PanelLeft, PanelLeftClose, Sun } from 'lucide-react';
 
 import type { BookmarkControls } from '@/hooks/useBookmarks';
+import { useHydrated } from '@/hooks/useHydrated';
 import { useLinkNavigation } from '@/hooks/useLinkNavigation';
 import { useLocale } from '@/hooks/useLocale';
 import { MenuAimDebugContext } from '@/hooks/useMenuAim';
@@ -92,9 +93,11 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
         setLayerRoot(element ?? undefined);
     }, []);
     const isExpanded = selectedCategory !== 0 || clickedCategory !== undefined;
+    const hydrated = useHydrated();
     const bookmarkTree = useMemo(
-        () => decorateBookmarkTree(bookmarkControls.bookmarkTree),
-        [bookmarkControls.bookmarkTree]
+        () =>
+            hydrated ? decorateBookmarkTree(bookmarkControls.bookmarkTree) : [],
+        [bookmarkControls.bookmarkTree, hydrated]
     );
     const bookmarkStatusMessage =
         bookmarkControls.status === undefined

@@ -6,11 +6,11 @@ import {
     Settings as SettingsIcon,
     UserRound,
 } from 'lucide-react';
-import Link from 'next/link';
 
 import { useHomepageAuth } from '@/auth/AuthProvider';
 import { useLocale } from '@/hooks/useLocale';
 import type { InitialAppPreferences } from '@/types/preferences';
+import { SettingsLink } from './SettingsLink';
 
 interface UserFloatingBarProps {
     className?: string;
@@ -122,7 +122,7 @@ const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
                                     </span>
                                 </div>
                                 {showSettingsInMenu ? (
-                                    <Link
+                                    <SettingsLink
                                         className='user-menu-action'
                                         href='/settings'
                                         role='menuitem'
@@ -132,7 +132,7 @@ const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
                                     >
                                         <SettingsIcon className='icon' />
                                         <span>{t.settings}</span>
-                                    </Link>
+                                    </SettingsLink>
                                 ) : undefined}
                                 <button
                                     className='user-menu-action'
@@ -150,7 +150,7 @@ const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
                         ) : (
                             <>
                                 {showSettingsInMenu ? (
-                                    <Link
+                                    <SettingsLink
                                         className='user-menu-action'
                                         href='/settings'
                                         role='menuitem'
@@ -160,7 +160,7 @@ const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
                                     >
                                         <SettingsIcon className='icon' />
                                         <span>{t.settings}</span>
-                                    </Link>
+                                    </SettingsLink>
                                 ) : undefined}
                                 <button
                                     className='user-menu-action'
@@ -181,13 +181,13 @@ const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
             </div>
             {showSettingsInMenu ? undefined : (
                 <div className='settings-control above'>
-                    <Link
+                    <SettingsLink
                         className='settings-trigger'
                         href='/settings'
                         aria-label={t.settings}
                     >
                         <SettingsIcon className='icon' />
-                    </Link>
+                    </SettingsLink>
                 </div>
             )}
         </div>
@@ -259,7 +259,7 @@ const UserFloatingBarFallback: React.FC<CloseableMenuProps> = ({
                             <span>Supabase is not configured</span>
                         </div>
                         {showSettingsInMenu ? (
-                            <Link
+                            <SettingsLink
                                 className='user-menu-action'
                                 href='/settings'
                                 role='menuitem'
@@ -269,20 +269,20 @@ const UserFloatingBarFallback: React.FC<CloseableMenuProps> = ({
                             >
                                 <SettingsIcon className='icon' />
                                 <span>{t.settings}</span>
-                            </Link>
+                            </SettingsLink>
                         ) : undefined}
                     </div>
                 ) : undefined}
             </div>
             {showSettingsInMenu ? undefined : (
                 <div className='settings-control above'>
-                    <Link
+                    <SettingsLink
                         className='settings-trigger'
                         href='/settings'
                         aria-label={t.settings}
                     >
                         <SettingsIcon className='icon' />
-                    </Link>
+                    </SettingsLink>
                 </div>
             )}
         </div>

@@ -12,15 +12,9 @@ import type { AqiData, WeatherData } from '@/types/environment';
 import type { InitialAppPreferences } from '@/types/preferences';
 import { timeZoneStorageKey } from '@/utils/browserStorage';
 import { AccountKeybindProvider } from './AccountKeybindProvider';
+import { LinkPanel } from './LinkPanel';
 import { Mountains } from './Mountains';
 import { SearchSuggestions } from './SearchSuggestions';
-
-const LinkPanel = lazy(
-    async () =>
-        await import('./LinkPanel').then((module) => ({
-            default: module.LinkPanel,
-        }))
-);
 
 const RoutedSettings = lazy(
     async () =>
@@ -242,7 +236,10 @@ const CoverContent: React.FC<CoverContentProps> = ({
                     initialPreferences={initialPreferences}
                     isSupabaseEnabled={isSupabaseEnabled}
                 />
+            </Suspense>
+            <Suspense fallback={undefined}>
                 <LinkPanel
+                    key={accountId ?? 'guest'}
                     bookmarkControls={bookmarkControls}
                     hidden={hideLinks}
                     initialPreferences={initialPreferences}
