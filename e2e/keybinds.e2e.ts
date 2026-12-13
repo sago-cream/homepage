@@ -311,3 +311,60 @@ test('focused controls own shortcuts and search keeps selection through edits an
     await expect(options).toHaveCount(0);
     await expect(input).not.toBeFocused();
 });
+
+test('bookmark navigation owns focus until dismissed', async ({
+    page,
+}, testInfo) => {
+    await seedLaunchShortcut(page);
+    await page.goto('/');
+    if (testInfo.project.name === 'desktop-chromium') {
+        const category = page.locator('.category').filter({ hasText: 'Work' });
+        await expect(category).toBeAttached();
+        await page
+            .getByRole('button', { name: 'Lock bookmark panel open' })
+            .press('Enter');
+        await expect(
+            page.getByRole('button', { name: 'Unlock bookmark panel' })
+        ).toBeVisible();
+        await page.keyboard.press('Tab');
+        await expect(category).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(category).toHaveAttribute('aria-expanded', 'true');
+        await page.keyboard.press('Tab');
+        await expect(
+            page.locator('.link-tree a[data-bookmark-id="launch"]')
+        ).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(category).toBeFocused();
+        await expect(category).toHaveAttribute('aria-expanded', 'false');
+        return;
+    }
+    const trigger = page.getByRole('button', { name: 'Open bookmarks' });
+    await trigger.tap();
+    const dialog = page.locator('.mobile-bookmark-page');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Work' }).tap();
+    await expect(dialog.getByRole('button', { name: 'Back' })).toBeFocused();
+    await page.keyboard.press('/');
+    await expect(page.locator('.search-input')).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(
+        dialog.getByRole('button', { name: 'Close bookmarks' })
+    ).toBeFocused();
+    await dialog.dispatchEvent('touchstart', {
+        touches: [{ identifier: 1, clientX: 10, clientY: 20 }],
+    });
+    await dialog.dispatchEvent('touchmove', {
+        touches: [{ identifier: 1, clientX: 115, clientY: 20 }],
+    });
+    await dialog.dispatchEvent('touchcancel');
+    await expect(dialog).toHaveCSS('--mobile-swipe-offset', '0px');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.tap();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(dialog).not.toHaveAttribute('open', '');
+    await page.keyboard.press('/');
+    await expect(page.locator('.search-input')).toBeFocused();
+});
