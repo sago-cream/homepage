@@ -51,6 +51,7 @@ export interface KeybindControls {
     isSaving?: boolean;
     syncError?: boolean;
     retry?: () => void;
+    resolveConflict?: (keepLocal: boolean) => void;
     browserKeybinds?: Keybind[];
 }
 

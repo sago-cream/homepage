@@ -55,6 +55,10 @@ const messages = {
         keybindSaving: 'Saving…',
         keybindSyncFailed: 'Could not sync account keybinds.',
         retryKeybindSync: 'Retry',
+        keybindConflict:
+            'Account shortcuts changed while you were editing. Choose which list to keep.',
+        keybindUseAccount: 'Use account shortcuts',
+        keybindKeepLocal: 'Replace account shortcuts with my edits',
         importBrowserKeybinds: 'Import browser keybinds',
 
         accent: 'Accent',
@@ -229,6 +233,9 @@ const messages = {
         keybindSaving: '儲存中…',
         keybindSyncFailed: '無法同步帳戶快捷鍵。',
         retryKeybindSync: '重試',
+        keybindConflict: '編輯期間帳戶的快捷鍵已變更，請選擇要保留的清單。',
+        keybindUseAccount: '使用帳戶的快捷鍵',
+        keybindKeepLocal: '用我的編輯內容取代帳戶的快捷鍵',
         importBrowserKeybinds: '匯入瀏覽器快捷鍵',
 
         accent: '強調色',

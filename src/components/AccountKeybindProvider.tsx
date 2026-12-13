@@ -10,11 +10,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { KeybindContext, useBrowserKeybinds } from '@/hooks/useKeybinds';
 import type { KeybindControls } from '@/hooks/useKeybinds';
 import { readStorageValue, writeStorageValue } from '@/utils/browserStorage';
-import {
-    accountStorageKey,
-    parseKeybinds,
-    validateKeybindPayload,
-} from '@/utils/keybinds';
+import { accountStorageKey, validateKeybindPayload } from '@/utils/keybinds';
 import type { Keybind } from '@/utils/keybinds';
 
 const pendingControls: KeybindControls = {
@@ -39,6 +35,18 @@ const readAccountKeybinds = async (response: Response): Promise<Keybind[]> => {
     return keybinds;
 };
 
+const readCachedBindings = (key: string): Keybind[] | undefined => {
+    const raw = readStorageValue(key);
+    if (!raw) {
+        return undefined;
+    }
+    try {
+        return validateKeybindPayload(JSON.parse(raw));
+    } catch {
+        return undefined;
+    }
+};
+
 interface AccountControls {
     accountId: string;
     controls: KeybindControls;
@@ -53,11 +61,13 @@ function SignedInKeybinds({
 }): ReactNode {
     const storageKey = accountStorageKey(accountId);
     const endpoint = `/api/keybinds?${new URLSearchParams({ account: accountId })}`;
-    const [keybinds, setKeybinds] = useState(() =>
-        parseKeybinds(readStorageValue(storageKey))
-    );
-    const [isLoading, setIsLoading] = useState(true);
-    const [canEdit, setCanEdit] = useState(false);
+    const [cached] = useState(() => readCachedBindings(storageKey));
+    const [keybinds, setKeybinds] = useState<Keybind[]>(cached ?? []);
+    const [isLoading, setIsLoading] = useState(cached === undefined);
+    const [confirmed, setConfirmed] = useState(false);
+    const [conflict, setConflict] = useState<Keybind[]>();
+    const canEdit = cached !== undefined || confirmed;
+    const pendingEdit = useRef<Keybind[] | undefined>(undefined);
     const [isSaving, setIsSaving] = useState(false);
     const [syncError, setSyncError] = useState(false);
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -66,51 +76,16 @@ function SignedInKeybinds({
     const version = useRef(0);
     const browserKeybinds = useBrowserKeybinds().keybinds;
 
-    useEffect(() => {
-        const controller = new AbortController();
-        controllerRef.current = controller;
-        const load = async () => {
-            try {
-                const data = await readAccountKeybinds(
-                    await fetch(endpoint, {
-                        signal: controller.signal,
-                        cache: 'no-store',
-                    })
-                );
-                if (!controller.signal.aborted) {
-                    setKeybinds(data);
-                    writeStorageValue(storageKey, JSON.stringify(data));
-                    setCanEdit(true);
-                    setSyncError(false);
-                }
-            } catch {
-                if (!controller.signal.aborted) {
-                    setSyncError(true);
-                }
-            } finally {
-                if (!controller.signal.aborted) {
-                    setIsLoading(false);
-                }
-            }
-        };
-        load().catch(console.error);
-        return () => {
-            controller.abort();
-            controllerRef.current = undefined;
-        };
-    }, [endpoint, loadAttempt, storageKey]);
-
-    const saveKeybinds = useCallback(
-        (next: readonly Keybind[]): boolean => {
+    const persist = useCallback(
+        (validated: readonly Keybind[]): boolean => {
             const signal = controllerRef.current?.signal;
-            const validated = validateKeybindPayload(next);
-            if (!canEdit || !signal || signal.aborted || !validated) {
+            if (!signal || signal.aborted) {
                 return false;
             }
             version.current++;
             const currentVersion = version.current;
             setIsSaving(true);
-            setKeybinds(validated);
+            setKeybinds([...validated]);
             setSyncError(false);
             const isCurrentAccount = () => !signal.aborted;
             saveQueue.current = saveQueue.current.then(async () => {
@@ -150,13 +125,100 @@ function SignedInKeybinds({
             });
             return true;
         },
-        [canEdit, endpoint, storageKey]
+        [endpoint, storageKey]
+    );
+
+    useEffect(() => {
+        const controller = new AbortController();
+        controllerRef.current = controller;
+        const load = async () => {
+            try {
+                const data = await readAccountKeybinds(
+                    await fetch(endpoint, {
+                        signal: controller.signal,
+                        cache: 'no-store',
+                    })
+                );
+                if (!controller.signal.aborted) {
+                    writeStorageValue(storageKey, JSON.stringify(data));
+                    setConfirmed(true);
+                    const edit = pendingEdit.current;
+                    pendingEdit.current = undefined;
+                    if (
+                        !edit ||
+                        JSON.stringify(edit) === JSON.stringify(data)
+                    ) {
+                        setKeybinds(data);
+                        setIsSaving(false);
+                    } else if (
+                        JSON.stringify(cached) === JSON.stringify(data)
+                    ) {
+                        persist(edit);
+                    } else {
+                        // A full-list PUT would silently erase edits from another device.
+                        setConflict(data);
+                        setIsSaving(false);
+                    }
+                    setSyncError(false);
+                }
+            } catch {
+                if (!controller.signal.aborted) {
+                    setIsSaving(false);
+                    setSyncError(true);
+                }
+            } finally {
+                if (!controller.signal.aborted) {
+                    setIsLoading(false);
+                }
+            }
+        };
+        load().catch(console.error);
+        return () => {
+            controller.abort();
+            controllerRef.current = undefined;
+        };
+    }, [cached, endpoint, loadAttempt, persist, storageKey]);
+
+    const saveKeybinds = useCallback(
+        (next: readonly Keybind[]): boolean => {
+            const validated = validateKeybindPayload(next);
+            if (!canEdit || !validated) {
+                return false;
+            }
+            if (!confirmed || conflict) {
+                // The cache can drive the UI immediately. Wait for the account read before
+                // replacing the remote list, coalescing changes made during that read.
+                setKeybinds(validated);
+                if (!confirmed) {
+                    pendingEdit.current = validated;
+                    setIsSaving(!syncError);
+                }
+                return true;
+            }
+            return persist(validated);
+        },
+        [canEdit, confirmed, conflict, persist, syncError]
+    );
+
+    const resolveConflict = useCallback(
+        (keepLocal: boolean) => {
+            if (!conflict) {
+                return;
+            }
+            if (keepLocal) {
+                persist(keybinds);
+            } else {
+                setKeybinds(conflict);
+            }
+            setConflict(undefined);
+        },
+        [conflict, keybinds, persist]
     );
 
     // Refresh on tab focus, and share successfully saved data with other tabs. Never replace
     // in-flight or unsaved local edits.
     useEffect(() => {
-        if (!canEdit || isSaving || syncError) {
+        if (!confirmed || conflict || isSaving || syncError) {
             return undefined;
         }
         let active = true;
@@ -206,17 +268,18 @@ function SignedInKeybinds({
             globalThis.removeEventListener('focus', onFocus);
             globalThis.removeEventListener('storage', onStorage);
         };
-    }, [canEdit, endpoint, isSaving, storageKey, syncError]);
+    }, [confirmed, conflict, endpoint, isSaving, storageKey, syncError]);
 
     const retry = useCallback(() => {
         setSyncError(false);
-        if (canEdit) {
-            saveKeybinds(keybinds);
+        if (confirmed) {
+            persist(keybinds);
         } else {
-            setIsLoading(true);
+            setIsLoading(cached === undefined);
+            setIsSaving(pendingEdit.current !== undefined);
             setLoadAttempt((attempt) => attempt + 1);
         }
-    }, [canEdit, keybinds, saveKeybinds]);
+    }, [cached, confirmed, keybinds, persist]);
 
     useLayoutEffect(() => {
         onControlsChange({
@@ -228,6 +291,7 @@ function SignedInKeybinds({
                 isLoading,
                 isSaving,
                 syncError,
+                resolveConflict: conflict ? resolveConflict : undefined,
                 retry,
                 browserKeybinds,
             },
@@ -243,6 +307,8 @@ function SignedInKeybinds({
         isSaving,
         keybinds,
         onControlsChange,
+        conflict,
+        resolveConflict,
         retry,
         saveKeybinds,
         syncError,
