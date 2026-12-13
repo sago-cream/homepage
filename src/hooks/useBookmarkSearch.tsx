@@ -14,24 +14,24 @@ import type { BookmarkCategoryData, BookmarkLinkData } from '@/types/bookmarks';
 import { getBookmarkLinks } from '@/utils/bookmarks';
 import { getDailyLaunchWindow, isDailyResetTime } from '@/utils/dailyLaunch';
 import {
+    canUsePageKeyboard,
+    compactShortcutQuery,
     getHotkey,
     getKeybindFolders,
-    searchIgnoredTargetSelector,
 } from '@/utils/keybinds';
 import { getKeyboardKey, getLatinKeySequenceAlias } from '@/utils/keyboard';
 import { getQuickLaunchBookmarks } from '@/utils/quickLaunch';
 import type {
     LinkItem,
+    SearchOption,
     SearchSuggestionsPosition,
-    SlashCommandItem,
 } from '@/utils/search';
 import {
     getGoogleSearchUrl,
     getSearchItems,
-    getSearchResults,
+    getSearchOptions,
     getSlashCommandResults,
     isSameSearchSuggestionsPosition,
-    isSlashCommandSearch,
 } from '@/utils/search';
 import { takeStartupHotkey } from '@/utils/startupHotkey';
 
@@ -148,34 +148,24 @@ export const useBookmarkSearch = (
     recordBlockedTabOpened: (bookmark: BookmarkLinkData) => void;
     clearSearch: () => void;
     clearBlockedTabLaunch: () => void;
-    executeSlashCommand: (command: SlashCommandItem) => void;
     focusSearchInput: () => void;
-    googleSearchResultIndex: number;
+    options: SearchOption[];
+    activeIndex: number;
+    onHighlight: (id: string) => void;
+    onSelect: (option: SearchOption) => void;
     handleSearchBlur: () => void;
     handleSearchChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     handleSearchFocus: () => void;
     handleSearchKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
     handleSubmit: (e: React.FormEvent) => void;
-    hasGoogleSearchResult: boolean;
-    hasSearchSuggestions: boolean;
-    highlightGoogleSearch: () => void;
-    highlightSearchResult: (resultIndex: number) => void;
-    highlightedSearchResultIndex: number | undefined;
     inputFocused: boolean;
     inputRef: React.RefObject<HTMLInputElement | null>;
-    navigateToSearchResult: (result?: LinkItem) => void;
     searchFormRef: React.RefObject<HTMLFormElement | null>;
-    searchGoogleCurrentValue: () => void;
     searchInputValue: string;
-    searchResultIndexOffset: number;
     searchRef: React.RefObject<HTMLDivElement | null>;
-    searchResults: LinkItem[];
     searchSuggestionsId: string;
     searchSuggestionsPosition: SearchSuggestionsPosition | undefined;
-    slashCommandResults: SlashCommandItem[];
-    searchGoogle: (value: string) => void;
     selectedSearchResult: LinkItem | undefined;
-    trimmedSearchValue: string;
 } => {
     const { keybinds, isLoading: keybindsLoading } = useKeybinds();
     const inputRef = useRef<HTMLInputElement>(null);
@@ -187,8 +177,7 @@ export const useBookmarkSearch = (
     const [searchKeySequence, setSearchKeySequence] = useState('');
     const [blockedTabLaunch, setBlockedTabLaunch] =
         useState<BlockedTabLaunch>();
-    const [requestedSearchResultIndex, setRequestedSearchResultIndex] =
-        useState<number | undefined>(undefined);
+    const [requestedId, setRequestedId] = useState<string>();
     const [searchSuggestionsPosition, setSearchSuggestionsPosition] = useState<
         SearchSuggestionsPosition | undefined
     >(undefined);
@@ -196,63 +185,38 @@ export const useBookmarkSearch = (
         SearchSuggestionsPosition | undefined
     >(undefined);
     const pendingSearchRef = useRef<
-        { keySequence: string; value: string } | undefined
+        { keySequence: string; value: string; scope: string } | undefined
     >(undefined);
+    useLayoutEffect(() => {
+        pendingSearchRef.current = undefined;
+        setBlockedTabLaunch(undefined);
+        setRequestedId(undefined);
+    }, [scope]);
+
     const flattenedSearchItems = useMemo<LinkItem[]>(
         () => getSearchItems(bookmarkTree),
         [bookmarkTree]
     );
 
-    const trimmedSearchValue = searchValue.trim();
-    const hasSearchQuery = trimmedSearchValue !== '';
-    const isSlashCommandQuery = isSlashCommandSearch(trimmedSearchValue);
-    const slashCommandResults = bookmarksLoading
-        ? []
-        : getSlashCommandResults(searchValue, searchKeySequence);
-    const searchResults = useMemo(
+    const options = useMemo(
         () =>
-            hasSearchQuery && !isSlashCommandQuery
-                ? getSearchResults(
+            bookmarksLoading
+                ? []
+                : getSearchOptions(
                       flattenedSearchItems,
-                      trimmedSearchValue,
-                      searchKeySequence.trim()
-                  )
-                : [],
-        [
-            flattenedSearchItems,
-            hasSearchQuery,
-            isSlashCommandQuery,
-            searchKeySequence,
-            trimmedSearchValue,
-        ]
+                      searchValue,
+                      searchKeySequence
+                  ),
+        [bookmarksLoading, flattenedSearchItems, searchValue, searchKeySequence]
     );
-    const hasGoogleSearchResult =
-        hasSearchQuery && !isSlashCommandQuery && !bookmarksLoading;
-    const hasSearchSuggestions =
-        hasGoogleSearchResult || slashCommandResults.length > 0;
-    const searchResultIndexOffset = slashCommandResults.length;
-    const defaultSearchResultIndex =
-        slashCommandResults.length > 0 || searchResults.length > 0
-            ? 0
-            : undefined;
-    const highlightedSearchResultIndex =
-        requestedSearchResultIndex ?? defaultSearchResultIndex;
-    const googleSearchResultIndex =
-        searchResultIndexOffset + searchResults.length;
-    const searchNavigationItemCount = hasSearchSuggestions
-        ? searchResultIndexOffset +
-          searchResults.length +
-          (hasGoogleSearchResult ? 1 : 0)
-        : 0;
+    const hasSearchSuggestions = options.length > 0;
+    const activeIndex = Math.max(
+        0,
+        options.findIndex((option) => option.id === requestedId)
+    );
+    const active = options.at(activeIndex);
     const selectedSearchResult =
-        highlightedSearchResultIndex === undefined ||
-        highlightedSearchResultIndex < searchResultIndexOffset ||
-        highlightedSearchResultIndex >= googleSearchResultIndex
-            ? undefined
-            : searchResults[
-                  highlightedSearchResultIndex - searchResultIndexOffset
-              ];
-    const searchInputValue = searchValue;
+        active?.kind === 'bookmark' ? active.link : undefined;
 
     const executeQuickLaunchCommand = useCallback(() => {
         const nextBlockedLinks: BookmarkLinkData[] = [];
@@ -284,9 +248,17 @@ export const useBookmarkSearch = (
         );
     }, [bookmarkTree, scope, timeZone]);
 
-    const executeSlashCommand = useCallback(
-        (_command: SlashCommandItem) => {
-            executeQuickLaunchCommand();
+    const onSelect = useCallback(
+        (option: SearchOption) => {
+            if (option.kind === 'command') {
+                inputRef.current?.blur();
+                executeQuickLaunchCommand();
+            } else {
+                globalThis.location.href =
+                    option.kind === 'bookmark'
+                        ? option.link.url
+                        : getGoogleSearchUrl(option.query);
+            }
         },
         [executeQuickLaunchCommand]
     );
@@ -303,15 +275,29 @@ export const useBookmarkSearch = (
         }
     }, []);
 
+    const focusSearchInput = useCallback(() => {
+        inputRef.current?.focus({ preventScroll: true });
+    }, []);
+
     useLayoutEffect(() => {
         const handleHotkey = (event: KeyboardEvent) => {
+            if (!canUsePageKeyboard(event)) {
+                return;
+            }
+            const slash = getKeyboardKey(event) === '/';
+            if (slash || (event.key === ' ' && !event.shiftKey)) {
+                event.preventDefault();
+                if (slash) {
+                    setSearchValue('/');
+                    setSearchKeySequence('/');
+                    setBlockedTabLaunch(undefined);
+                }
+                focusSearchInput();
+                return;
+            }
             if (
                 bookmarksLoading ||
-                inputRef.current === globalThis.document.activeElement ||
-                globalThis.matchMedia('(width < 48rem)').matches ||
-                globalThis.document.querySelector(
-                    '[role="dialog"][aria-modal="true"], dialog[open]'
-                )
+                globalThis.matchMedia(compactShortcutQuery).matches
             ) {
                 return;
             }
@@ -331,7 +317,7 @@ export const useBookmarkSearch = (
             );
             if (command) {
                 event.preventDefault();
-                executeSlashCommand(command);
+                executeQuickLaunchCommand();
             } else if (bookmark) {
                 event.preventDefault();
                 globalThis.location.href = bookmark.url;
@@ -382,8 +368,9 @@ export const useBookmarkSearch = (
         bookmarksLoading,
         bookmarkTree,
         executeQuickLaunchCommand,
-        executeSlashCommand,
+
         flattenedSearchItems,
+        focusSearchInput,
         keybinds,
         keybindsLoading,
         scope,
@@ -503,73 +490,68 @@ export const useBookmarkSearch = (
         };
     }, [hasSearchSuggestions, updateSearchSuggestionsPosition]);
 
-    const navigateToSearchResult = useCallback((result?: LinkItem) => {
-        if (result) {
-            globalThis.location.href = result.url;
-        }
-    }, []);
-
-    const searchGoogle = useCallback((value: string) => {
-        if (value.trim() !== '') {
-            globalThis.location.href = getGoogleSearchUrl(value);
-        }
-    }, []);
-
-    const executeSearchValue = useCallback(
-        (value: string, keySequence: string) => {
-            const slashCommand = getSlashCommandResults(value, keySequence).at(
-                0
-            );
-
-            if (isSlashCommandSearch(value)) {
-                if (slashCommand !== undefined) {
-                    executeSlashCommand(slashCommand);
-                }
+    const submit = useCallback(
+        (value: string) => {
+            if (bookmarksLoading) {
+                pendingSearchRef.current = {
+                    value,
+                    keySequence: searchKeySequence,
+                    scope,
+                };
                 return;
             }
-
-            const results = getSearchResults(
-                flattenedSearchItems,
-                value,
-                keySequence
-            );
-            const result = results.at(requestedSearchResultIndex ?? 0);
-
-            if (result !== undefined) {
-                navigateToSearchResult(result);
-                return;
+            const option =
+                value === searchValue
+                    ? active
+                    : getSearchOptions(flattenedSearchItems, value, '').at(0);
+            if (option) {
+                onSelect(option);
             }
-
-            searchGoogle(value);
         },
         [
-            executeSlashCommand,
+            active,
+            bookmarksLoading,
             flattenedSearchItems,
-            navigateToSearchResult,
-            requestedSearchResultIndex,
-            searchGoogle,
+            onSelect,
+            scope,
+            searchKeySequence,
+            searchValue,
         ]
     );
 
-    const searchGoogleCurrentValue = useCallback(() => {
-        searchGoogle(searchValue);
-    }, [searchGoogle, searchValue]);
-
     useEffect(() => {
-        if (bookmarksLoading || pendingSearchRef.current === undefined) {
+        const pending = pendingSearchRef.current;
+        if (!pending || bookmarksLoading) {
             return;
         }
-
-        const pendingSearch = pendingSearchRef.current;
         pendingSearchRef.current = undefined;
-        executeSearchValue(pendingSearch.value, pendingSearch.keySequence);
-    }, [bookmarksLoading, executeSearchValue]);
+        if (
+            pending.scope === scope &&
+            globalThis.document.activeElement === inputRef.current &&
+            globalThis.location.pathname === '/'
+        ) {
+            const option = getSearchOptions(
+                flattenedSearchItems,
+                pending.value,
+                pending.keySequence
+            ).at(0);
+            if (option) {
+                onSelect(option);
+            }
+        }
+    }, [bookmarksLoading, flattenedSearchItems, onSelect, scope]);
 
     const handleSearchKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLInputElement>) => {
             const sequenceInput = getSearchKeySequenceInput(e);
             if (sequenceInput !== undefined) {
-                setSearchKeySequence((value) => value + sequenceInput);
+                const input = e.currentTarget;
+                const append =
+                    input.selectionStart === input.value.length &&
+                    input.selectionEnd === input.value.length;
+                setSearchKeySequence(
+                    (value) => (append ? value : '') + sequenceInput
+                );
                 return;
             }
 
@@ -577,30 +559,17 @@ export const useBookmarkSearch = (
                 return;
             }
 
-            if (e.key === 'ArrowDown' && searchNavigationItemCount > 0) {
+            if (
+                (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+                options.length > 0
+            ) {
                 e.preventDefault();
-                setRequestedSearchResultIndex((index) => {
-                    const currentIndex =
-                        index ?? highlightedSearchResultIndex ?? -1;
-                    const nextIndex =
-                        (currentIndex + 1) % searchNavigationItemCount;
-                    return nextIndex;
-                });
-                return;
-            }
-
-            if (e.key === 'ArrowUp' && searchNavigationItemCount > 0) {
-                e.preventDefault();
-                setRequestedSearchResultIndex((index) => {
-                    const currentIndex =
-                        index ?? highlightedSearchResultIndex ?? 0;
-                    const nextIndex =
-                        highlightedSearchResultIndex === undefined
-                            ? searchNavigationItemCount - 1
-                            : (currentIndex - 1 + searchNavigationItemCount) %
-                              searchNavigationItemCount;
-                    return nextIndex;
-                });
+                const step = e.key === 'ArrowDown' ? 1 : -1;
+                setRequestedId(
+                    options[
+                        (activeIndex + step + options.length) % options.length
+                    ].id
+                );
                 return;
             }
 
@@ -609,7 +578,7 @@ export const useBookmarkSearch = (
                 pendingSearchRef.current = undefined;
                 setSearchValue('');
                 setSearchKeySequence('');
-                setRequestedSearchResultIndex(undefined);
+                setRequestedId(undefined);
                 inputRef.current?.blur();
                 return;
             }
@@ -628,95 +597,20 @@ export const useBookmarkSearch = (
                 return;
             }
 
-            const currentSearchValue = e.currentTarget.value;
-
-            if (bookmarksLoading) {
-                e.preventDefault();
-                pendingSearchRef.current = {
-                    keySequence: searchKeySequence,
-                    value: currentSearchValue,
-                };
-                return;
-            }
-
             e.preventDefault();
-            executeSearchValue(currentSearchValue, searchKeySequence);
+            if (!e.repeat) {
+                submit(e.currentTarget.value);
+            }
         },
-        [
-            bookmarksLoading,
-            highlightedSearchResultIndex,
-            executeSearchValue,
-            searchNavigationItemCount,
-            searchKeySequence,
-        ]
+        [activeIndex, options, submit]
     );
-
-    const focusSearchInput = useCallback(() => {
-        inputRef.current?.focus({ preventScroll: true });
-    }, []);
-
-    useLayoutEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            const { target } = e;
-            const isInteractiveTarget =
-                target instanceof HTMLElement &&
-                (target.isContentEditable ||
-                    target.closest(searchIgnoredTargetSelector) !== null);
-
-            if (
-                inputRef.current === globalThis.document.activeElement ||
-                isInteractiveTarget ||
-                globalThis.location.pathname !== '/' ||
-                globalThis.document.querySelector(
-                    '[role="dialog"][aria-modal="true"], dialog[open]'
-                ) ||
-                e.defaultPrevented ||
-                e.repeat ||
-                e.isComposing ||
-                e.ctrlKey ||
-                e.metaKey ||
-                e.altKey
-            ) {
-                return;
-            }
-
-            if (e.key === ' ' && !e.shiftKey) {
-                e.preventDefault();
-                focusSearchInput();
-                return;
-            }
-
-            if (getKeyboardKey(e) === '/') {
-                e.preventDefault();
-                setSearchValue('/');
-                setSearchKeySequence('/');
-                setBlockedTabLaunch(undefined);
-                focusSearchInput();
-            }
-        };
-
-        globalThis.addEventListener('keydown', handleKeyDown);
-        return () => {
-            globalThis.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [focusSearchInput]);
 
     const handleSubmit = useCallback(
         (e: React.FormEvent) => {
             e.preventDefault();
-            const currentSearchValue = inputRef.current?.value ?? searchValue;
-
-            if (bookmarksLoading) {
-                pendingSearchRef.current = {
-                    keySequence: searchKeySequence,
-                    value: currentSearchValue,
-                };
-                return;
-            }
-
-            executeSearchValue(currentSearchValue, searchKeySequence);
+            submit(inputRef.current?.value ?? searchValue);
         },
-        [bookmarksLoading, executeSearchValue, searchKeySequence, searchValue]
+        [searchValue, submit]
     );
 
     const clearSearch = useCallback(() => {
@@ -728,17 +622,30 @@ export const useBookmarkSearch = (
         setInputFocused(false);
         setSearchValue('');
         setSearchKeySequence('');
-        setRequestedSearchResultIndex(undefined);
+        setRequestedId(undefined);
     }, []);
 
     const handleSearchChange = useCallback(
         (e: React.ChangeEvent<HTMLInputElement>) => {
             pendingSearchRef.current = undefined;
             setSearchValue(e.target.value);
-            if (e.target.value === '') {
-                setSearchKeySequence('');
+            // Physical keys only supplement IME text. Ordinary edits, paste and undo must never
+            // retain a previous query as an invisible alias.
+            const { value } = e.target;
+            const inputType = (e.nativeEvent as InputEvent | undefined)
+                ?.inputType;
+            if (
+                /^[\u0020-\u007E]*$/.test(value) ||
+                (inputType &&
+                    ![
+                        'insertCompositionText',
+                        'insertText',
+                        'deleteContentBackward',
+                    ].includes(inputType))
+            ) {
+                setSearchKeySequence(getLatinKeySequenceAlias(value) ?? value);
             }
-            setRequestedSearchResultIndex(undefined);
+            setRequestedId(undefined);
             setBlockedTabLaunch(undefined);
         },
         []
@@ -761,46 +668,28 @@ export const useBookmarkSearch = (
         setInputFocused(true);
     }, []);
 
-    const highlightSearchResult = useCallback((resultIndex: number) => {
-        setRequestedSearchResultIndex(resultIndex);
-    }, []);
-
-    const highlightGoogleSearch = useCallback(() => {
-        setRequestedSearchResultIndex(googleSearchResultIndex);
-    }, [googleSearchResultIndex]);
-
     return {
         blockedTabLaunch,
         recordBlockedTabOpened,
         clearSearch,
         clearBlockedTabLaunch,
-        executeSlashCommand,
         focusSearchInput,
-        googleSearchResultIndex,
+        options,
+        activeIndex,
+        onHighlight: setRequestedId,
+        onSelect,
         handleSearchBlur,
         handleSearchChange,
         handleSearchFocus,
         handleSearchKeyDown,
         handleSubmit,
-        hasGoogleSearchResult,
-        hasSearchSuggestions,
-        highlightGoogleSearch,
-        highlightSearchResult,
-        highlightedSearchResultIndex,
         inputFocused,
         inputRef,
-        navigateToSearchResult,
         searchFormRef,
-        searchGoogle,
-        searchGoogleCurrentValue,
-        searchInputValue,
-        searchResultIndexOffset,
+        searchInputValue: searchValue,
         searchRef,
-        searchResults,
         searchSuggestionsId,
         searchSuggestionsPosition,
-        slashCommandResults,
         selectedSearchResult,
-        trimmedSearchValue,
     };
 };

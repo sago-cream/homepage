@@ -39,10 +39,25 @@ export const getKeybindFolders = (
 
 export const keybindStorageKey = 'homepage.keybinds';
 export const keybindChangeEvent = 'homepage-keybinds-change';
-export const hotkeyIgnoredTargetSelector =
-    'input, textarea, select, [contenteditable], [role="dialog"], dialog';
+// Page shortcuts are opt-in. A new focusable widget owns its keyboard by default.
+export const pageTargetSelector =
+    'body:not([contenteditable]), html:not([contenteditable])';
+export const modalSelector = 'dialog[open], [aria-modal="true"]';
+export const compactShortcutQuery = '(width < 48rem)';
 
-export const searchIgnoredTargetSelector = `${hotkeyIgnoredTargetSelector}, button, a[href], summary, [role="button"], [role="menu"], [role="listbox"], [role="combobox"], [role="slider"], [role="tablist"], [role="tree"]`;
+export const canUsePageKeyboard = (event: KeyboardEvent): boolean =>
+    !event.defaultPrevented &&
+    !event.repeat &&
+    !event.isComposing &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    event.target instanceof HTMLElement &&
+    event.target.matches(pageTargetSelector) &&
+    !event.target.isContentEditable &&
+    globalThis.document.activeElement?.matches(pageTargetSelector) === true &&
+    globalThis.location.pathname === '/' &&
+    !globalThis.document.querySelector(modalSelector);
 
 export const normalizeHotkey = (value: string): string | undefined => {
     const key = getLatinKeySequenceAlias(value) ?? value;
@@ -107,9 +122,9 @@ export const getHotkey = (event: KeyboardEvent): string | undefined => {
     }
     const { target } = event;
     if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-            target.closest(hotkeyIgnoredTargetSelector))
+        !(target instanceof HTMLElement) ||
+        target.isContentEditable ||
+        !target.matches(pageTargetSelector)
     ) {
         return undefined;
     }

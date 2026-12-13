@@ -271,3 +271,43 @@ test('folder keybinds persist and launch descendants, with blocked tabs listed',
         )
     ).toEqual(['https://example.com/direct', 'https://example.com/nested']);
 });
+
+test('focused controls own shortcuts and search keeps selection through edits and hover', async ({
+    page,
+}, testInfo) => {
+    await seedLaunchShortcut(page);
+    await page.goto('/');
+    const input = page.locator('.search-input');
+    await expect(page.locator('.link-panel')).toBeAttached();
+    const link = page.locator('footer a').first();
+    await link.focus();
+    await page.keyboard.press('f');
+    await page.keyboard.press('/');
+    await expect(link).toBeFocused();
+    expect(
+        await page.evaluate(() => sessionStorage.getItem('attempted-tabs'))
+    ).toBeNull();
+    await page.locator('.search-icon').click();
+    await page.keyboard.type('launch');
+    const options = page.getByRole('option');
+    await expect(options).toHaveCount(2);
+    if (testInfo.project.name === 'desktop-chromium') {
+        await page.mouse.move(10, 350);
+        await page.mouse.move(12, 351);
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue('launch');
+    }
+    await input.press('ArrowDown');
+    await expect(options.last()).toHaveAttribute('aria-selected', 'true');
+    await expect(input).toHaveAttribute(
+        'aria-activedescendant',
+        (await options.last().getAttribute('id')) ?? ''
+    );
+    await input.selectText();
+    await page.keyboard.insertText('zzzzzz');
+    await expect(options).toHaveCount(1);
+    await expect(options.first()).toHaveText('zzzzzz');
+    await input.press('Escape');
+    await expect(options).toHaveCount(0);
+    await expect(input).not.toBeFocused();
+});

@@ -192,8 +192,9 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
             if (!target) {
                 throw new Error('Missing keyboard target');
             }
-            for (const key of [' ', '/']) {
+            for (const key of [' ', '/', 'f']) {
                 await press(target, { key });
+                expect(opened).toHaveLength(0);
                 expect(document.activeElement).not.toBe(input);
                 expect(search.searchInputValue).toBe('');
             }
@@ -250,10 +251,12 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
             await Promise.resolve();
         });
         await change('/ㄘ');
-        expect(search.slashCommandResults).toEqual([
-            { command: 'quick-launch', label: '/launch' },
+        expect(search.options).toMatchObject([
+            {
+                kind: 'command',
+                command: { command: 'quick-launch', label: '/launch' },
+            },
         ]);
-        expect(search.hasGoogleSearchResult).toBe(false);
         await press(input, { key: 'Enter' });
         expect(opened).toHaveLength(3);
 
@@ -261,8 +264,9 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
             search.handleSearchBlur();
             await Promise.resolve();
         });
+        await press(document.body, { key: ' ' });
         await change('ㄥㄠㄇㄧㄙㄏㄘ');
-        expect(search.slashCommandResults).toHaveLength(1);
+        expect(search.options).toHaveLength(1);
         await press(input, { key: 'Enter' });
         expect(opened).toHaveLength(4);
         await act(async () => {
