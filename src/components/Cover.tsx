@@ -90,33 +90,24 @@ const CoverContent: React.FC<CoverContentProps> = ({
         recordBlockedTabOpened,
         clearSearch,
         clearBlockedTabLaunch,
-        executeSlashCommand,
         focusSearchInput,
-        googleSearchResultIndex,
+        options,
+        activeIndex,
+        onHighlight,
+        onSelect,
         handleSearchBlur,
         handleSearchChange,
         handleSearchFocus,
         handleSearchKeyDown,
         handleSubmit,
-        hasGoogleSearchResult,
-        hasSearchSuggestions,
-        highlightGoogleSearch,
-        highlightSearchResult,
-        highlightedSearchResultIndex,
         inputFocused,
         inputRef,
-        navigateToSearchResult,
         searchFormRef,
-        searchGoogleCurrentValue,
         searchInputValue,
-        searchResultIndexOffset,
         searchRef,
-        searchResults,
         searchSuggestionsId,
         searchSuggestionsPosition,
         selectedSearchResult,
-        slashCommandResults,
-        trimmedSearchValue,
     } = useBookmarkSearch(
         bookmarkControls.bookmarkTree,
         bookmarkControls.isLoading,
@@ -153,7 +144,7 @@ const CoverContent: React.FC<CoverContentProps> = ({
                     className={[
                         'search',
                         inputFocused && 'focused',
-                        hasSearchSuggestions && 'with-suggestions',
+                        options.length > 0 && 'with-suggestions',
                     ]
                         .filter(Boolean)
                         .join(' ')}
@@ -175,12 +166,21 @@ const CoverContent: React.FC<CoverContentProps> = ({
                             autoComplete='off'
                             value={searchInputValue}
                             ref={inputRef}
+                            role='combobox'
+                            aria-label='Search'
                             aria-controls={
-                                hasSearchSuggestions
+                                searchSuggestionsPosition
                                     ? searchSuggestionsId
                                     : undefined
                             }
-                            aria-expanded={hasSearchSuggestions}
+                            aria-expanded={Boolean(
+                                options.length > 0 && searchSuggestionsPosition
+                            )}
+                            aria-activedescendant={
+                                options.length > 0 && searchSuggestionsPosition
+                                    ? `${searchSuggestionsId}-${activeIndex}`
+                                    : undefined
+                            }
                             aria-autocomplete='list'
                             onKeyDown={handleSearchKeyDown}
                             onChange={handleSearchChange}
@@ -190,22 +190,14 @@ const CoverContent: React.FC<CoverContentProps> = ({
                     </form>
                 </div>
             </div>
-            {hasSearchSuggestions && searchSuggestionsPosition && (
+            {options.length > 0 && searchSuggestionsPosition && (
                 <SearchSuggestions
-                    googleSearchResultIndex={googleSearchResultIndex}
-                    hasGoogleSearchResult={hasGoogleSearchResult}
-                    highlightedSearchResultIndex={highlightedSearchResultIndex}
                     id={searchSuggestionsId}
-                    onHighlightGoogleSearch={highlightGoogleSearch}
-                    onHighlightSearchResult={highlightSearchResult}
-                    onSearchGoogle={searchGoogleCurrentValue}
-                    onSelectSearchResult={navigateToSearchResult}
-                    onSelectSlashCommand={executeSlashCommand}
+                    options={options}
+                    activeIndex={activeIndex}
+                    onHighlight={onHighlight}
+                    onSelect={onSelect}
                     position={searchSuggestionsPosition}
-                    searchResults={searchResults}
-                    searchResultIndexOffset={searchResultIndexOffset}
-                    slashCommandResults={slashCommandResults}
-                    trimmedSearchValue={trimmedSearchValue}
                 />
             )}
 

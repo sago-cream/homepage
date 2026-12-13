@@ -1,8 +1,10 @@
 import { activeBookmarkUserStorageKey } from './browserStorage';
 import {
+    canUsePageKeyboard,
+    compactShortcutQuery,
     getHotkey,
-    hotkeyIgnoredTargetSelector,
-    searchIgnoredTargetSelector,
+    modalSelector,
+    pageTargetSelector,
 } from './keybinds';
 
 interface StartupHotkey {
@@ -26,12 +28,17 @@ export const getStartupHotkeyScript = (hasAuth: boolean): string => `
     if (location.pathname !== '/') return;
     var pending;
     var clear = function () { pending = undefined; };
+    var pageOwnsKey = function (event) {
+        var page = ${JSON.stringify(pageTargetSelector)};
+        return !event.defaultPrevented && !event.repeat && !event.isComposing &&
+            !event.ctrlKey && !event.metaKey && !event.altKey && location.pathname === '/' &&
+            event.target instanceof HTMLElement && !event.target.isContentEditable &&
+            event.target.matches(page) && document.activeElement?.matches(page) &&
+            !document.querySelector(${JSON.stringify(modalSelector)});
+    };
     // Search must receive focus before the next key, even if React has not hydrated.
     var openSearch = function (event) {
-        if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
-            location.pathname !== '/' ||
-            (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest(${JSON.stringify(searchIgnoredTargetSelector)}))) ||
-            document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return;
+        if (!pageOwnsKey(event)) return;
         var slash = event.key === '/' || event.key === 'ㄥ' ||
             ((event.key === 'Process' || event.key === 'Unidentified') && event.code === 'Slash');
         if (!slash && (event.key !== ' ' || event.shiftKey)) return;
@@ -57,11 +64,7 @@ export const getStartupHotkeyScript = (hasAuth: boolean): string => `
     var capture = function (event) {
         if (event.repeat) return;
         clear();
-        if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
-            (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest(${JSON.stringify(hotkeyIgnoredTargetSelector)}))) ||
-            (document.activeElement instanceof HTMLElement && (document.activeElement.isContentEditable || document.activeElement.closest(${JSON.stringify(hotkeyIgnoredTargetSelector)}))) ||
-            location.pathname !== '/' || matchMedia('(width < 48rem)').matches ||
-            document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return;
+        if (!pageOwnsKey(event) || event.shiftKey || matchMedia(${JSON.stringify(compactShortcutQuery)}).matches) return;
         try {
             var scope = ${hasAuth} && localStorage.getItem(${JSON.stringify(activeBookmarkUserStorageKey)});
             pending = { event: event, scope: scope || 'guest', pressedAt: Date.now() };
@@ -89,14 +92,8 @@ export const takeStartupHotkey = (scope: string): string | undefined => {
     if (
         pending?.scope !== scope ||
         Date.now() - pending.pressedAt > 5000 ||
-        globalThis.location.pathname !== '/' ||
-        globalThis.document.activeElement?.closest(
-            hotkeyIgnoredTargetSelector
-        ) ||
-        globalThis.matchMedia('(width < 48rem)').matches ||
-        globalThis.document.querySelector(
-            '[role="dialog"][aria-modal="true"], dialog[open]'
-        )
+        !canUsePageKeyboard(pending.event) ||
+        globalThis.matchMedia(compactShortcutQuery).matches
     ) {
         return undefined;
     }

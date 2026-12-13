@@ -1,51 +1,44 @@
 import { Bookmark, Layers, Search } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
-import type {
-    LinkItem,
-    SearchSuggestionsPosition,
-    SlashCommandItem,
-} from '@/utils/search';
+import type { SearchOption, SearchSuggestionsPosition } from '@/utils/search';
 
 interface SearchSuggestionsProps {
-    googleSearchResultIndex: number;
-    hasGoogleSearchResult: boolean;
-    highlightedSearchResultIndex?: number;
     id: string;
-    onHighlightGoogleSearch: () => void;
-    onHighlightSearchResult: (resultIndex: number) => void;
-    onSearchGoogle: () => void;
-    onSelectSearchResult: (result: LinkItem) => void;
-    onSelectSlashCommand: (command: SlashCommandItem) => void;
+    options: SearchOption[];
+    activeIndex: number;
+    onHighlight: (id: string) => void;
+    onSelect: (option: SearchOption) => void;
     position: SearchSuggestionsPosition;
-    searchResults: LinkItem[];
-    searchResultIndexOffset: number;
-    slashCommandResults: SlashCommandItem[];
-    trimmedSearchValue: string;
 }
 
+const icons = { bookmark: Bookmark, command: Layers, google: Search };
+
+const getLabel = (option: SearchOption): string => {
+    if (option.kind === 'google') {
+        return option.query;
+    }
+    if (option.kind === 'command') {
+        return option.command.label;
+    }
+    const { title, pathLabel } = option.link;
+    return pathLabel ? `${title} · ${pathLabel}` : title;
+};
+
 export const SearchSuggestions: React.FC<SearchSuggestionsProps> = ({
-    googleSearchResultIndex,
-    hasGoogleSearchResult,
-    highlightedSearchResultIndex,
     id,
-    onHighlightGoogleSearch,
-    onHighlightSearchResult,
-    onSearchGoogle,
-    onSelectSearchResult,
-    onSelectSlashCommand,
+    options,
+    activeIndex,
+    onHighlight,
+    onSelect,
     position,
-    searchResults,
-    searchResultIndexOffset,
-    slashCommandResults,
-    trimmedSearchValue,
 }) =>
     createPortal(
         <div
             className='search-suggestions'
             id={id}
             role='listbox'
-            aria-label='Other bookmark matches'
+            aria-label='Search suggestions'
             style={
                 {
                     '--suggestion-left': `${position.left}px`,
@@ -54,108 +47,45 @@ export const SearchSuggestions: React.FC<SearchSuggestionsProps> = ({
                 } as React.CSSProperties
             }
         >
-            {slashCommandResults.map((command, commandIndex) => {
-                const isSelected =
-                    highlightedSearchResultIndex === commandIndex;
-
+            {options.map((option, index) => {
+                const Icon = icons[option.kind];
+                const selected = index === activeIndex;
                 return (
                     <button
-                        key={command.command}
-                        className={`search-suggestion command-suggestion ${
-                            isSelected ? 'selected' : ''
-                        }`}
-                        id={`${id}-command-${command.command}`}
+                        key={option.id}
+                        id={`${id}-${index}`}
+                        className={[
+                            'search-suggestion',
+                            option.kind === 'google' &&
+                                'google-search-suggestion',
+                            option.kind === 'command' && 'command-suggestion',
+                            selected && 'selected',
+                        ]
+                            .filter(Boolean)
+                            .join(' ')}
                         type='button'
                         role='option'
-                        aria-selected={isSelected}
+                        tabIndex={-1}
+                        aria-selected={selected}
                         onPointerDown={(event) => {
                             event.preventDefault();
                         }}
-                        onFocus={() => {
-                            onHighlightSearchResult(commandIndex);
-                        }}
                         onPointerMove={() => {
-                            onHighlightSearchResult(commandIndex);
+                            onHighlight(option.id);
                         }}
                         onClick={() => {
-                            onSelectSlashCommand(command);
+                            onSelect(option);
                         }}
                     >
                         <span className='search-suggestion-icon'>
-                            <Layers className='icon' />
+                            <Icon className='icon' />
                         </span>
                         <span className='search-suggestion-text'>
-                            {command.label}
+                            {getLabel(option)}
                         </span>
                     </button>
                 );
             })}
-            {searchResults.map((result, resultIndex) => {
-                const navigationIndex = resultIndex + searchResultIndexOffset;
-                const isSelected =
-                    highlightedSearchResultIndex === navigationIndex;
-
-                return (
-                    <button
-                        key={result.id}
-                        className={`search-suggestion ${
-                            isSelected ? 'selected' : ''
-                        }`}
-                        id={`${id}-${resultIndex}`}
-                        type='button'
-                        role='option'
-                        aria-selected={isSelected}
-                        onPointerDown={(event) => {
-                            event.preventDefault();
-                        }}
-                        onFocus={() => {
-                            onHighlightSearchResult(navigationIndex);
-                        }}
-                        onPointerMove={() => {
-                            onHighlightSearchResult(navigationIndex);
-                        }}
-                        onClick={() => {
-                            onSelectSearchResult(result);
-                        }}
-                    >
-                        <span className='search-suggestion-icon'>
-                            <Bookmark className='icon' />
-                        </span>
-                        <span className='search-suggestion-text'>
-                            {result.pathLabel === ''
-                                ? result.title
-                                : `${result.title} · ${result.pathLabel}`}
-                        </span>
-                    </button>
-                );
-            })}
-            {hasGoogleSearchResult && (
-                <button
-                    className={`search-suggestion google-search-suggestion ${
-                        highlightedSearchResultIndex === googleSearchResultIndex
-                            ? 'selected'
-                            : ''
-                    }`}
-                    type='button'
-                    role='option'
-                    aria-selected={
-                        highlightedSearchResultIndex === googleSearchResultIndex
-                    }
-                    onPointerDown={(event) => {
-                        event.preventDefault();
-                    }}
-                    onFocus={onHighlightGoogleSearch}
-                    onPointerMove={onHighlightGoogleSearch}
-                    onClick={onSearchGoogle}
-                >
-                    <span className='search-suggestion-icon'>
-                        <Search className='icon' />
-                    </span>
-                    <span className='search-suggestion-text'>
-                        {trimmedSearchValue}
-                    </span>
-                </button>
-            )}
         </div>,
         globalThis.document.body
     );

@@ -223,3 +223,35 @@ export const isSameSearchSuggestionsPosition = (
     Math.abs(a.left - b.left) < 0.5 &&
     Math.abs(a.top - b.top) < 0.5 &&
     Math.abs(a.width - b.width) < 0.5;
+
+export type SearchOption =
+    | { kind: 'bookmark'; id: string; link: LinkItem }
+    | { kind: 'command'; id: string; command: SlashCommandItem }
+    | { kind: 'google'; id: 'google'; query: string };
+
+// Rendering, keyboard navigation and submission all operate on this ordered list.
+export const getSearchOptions = (
+    items: readonly LinkItem[],
+    value: string,
+    sequence: string
+): SearchOption[] => {
+    const query = value.trim();
+    if (!query) {
+        return [];
+    }
+    if (isSlashCommandSearch(query)) {
+        return getSlashCommandResults(query, sequence).map((command) => ({
+            kind: 'command',
+            id: `command:${command.command}`,
+            command,
+        }));
+    }
+    return [
+        ...getSearchResults(items, query, sequence).map((link) => ({
+            kind: 'bookmark' as const,
+            id: `bookmark:${link.id}`,
+            link,
+        })),
+        { kind: 'google', id: 'google', query },
+    ];
+};

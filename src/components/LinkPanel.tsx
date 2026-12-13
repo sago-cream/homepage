@@ -56,7 +56,7 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
         startMouseNav,
         endMouseNav,
         resetMouseNav,
-    } = useLinkNavigation(isSearchNav, onClearSearch, highlightedCategory);
+    } = useLinkNavigation(isSearchNav, highlightedCategory);
     const { t } = useLocale(initialPreferences.locale);
     useEffect(() => {
         if (!isMouseNav) {

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const useLinkNavigation = (
     isSearchNav: boolean,
-    onClearSearch: () => void,
     highlightedCategory?: number
 ): {
     selectedCategory: number;
@@ -35,13 +34,15 @@ export const useLinkNavigation = (
     );
 
     const startMouseNav = useCallback(() => {
+        if (isSearchNav) {
+            return;
+        }
         if (hoverExitTimeoutRef.current) {
             clearTimeout(hoverExitTimeoutRef.current);
             hoverExitTimeoutRef.current = undefined;
         }
         setIsMouseNav(true);
-        onClearSearch();
-    }, [onClearSearch]);
+    }, [isSearchNav]);
 
     const resetMouseNav = useCallback(() => {
         if (hoverExitTimeoutRef.current) {
