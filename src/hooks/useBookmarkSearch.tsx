@@ -9,17 +9,12 @@ import {
 } from 'react';
 import type React from 'react';
 
-import { useKeybinds } from '@/hooks/useKeybinds';
+import { usePageKeyboard } from '@/hooks/usePageKeyboard';
 import type { BookmarkCategoryData, BookmarkLinkData } from '@/types/bookmarks';
 import { getBookmarkLinks } from '@/utils/bookmarks';
 import { getDailyLaunchWindow, isDailyResetTime } from '@/utils/dailyLaunch';
-import {
-    canUsePageKeyboard,
-    compactShortcutQuery,
-    getHotkey,
-    getKeybindFolders,
-} from '@/utils/keybinds';
-import { getKeyboardKey, getLatinKeySequenceAlias } from '@/utils/keyboard';
+import { getKeybindFolders } from '@/utils/keybinds';
+import { getLatinKeySequenceAlias } from '@/utils/keyboard';
 import { getQuickLaunchBookmarks } from '@/utils/quickLaunch';
 import type {
     LinkItem,
@@ -30,10 +25,8 @@ import {
     getGoogleSearchUrl,
     getSearchItems,
     getSearchOptions,
-    getSlashCommandResults,
     isSameSearchSuggestionsPosition,
 } from '@/utils/search';
-import { takeStartupHotkey } from '@/utils/startupHotkey';
 
 interface BlockedTabLaunch {
     bookmarks: BookmarkLinkData[];
@@ -167,7 +160,6 @@ export const useBookmarkSearch = (
     searchSuggestionsPosition: SearchSuggestionsPosition | undefined;
     selectedSearchResult: LinkItem | undefined;
 } => {
-    const { keybinds, isLoading: keybindsLoading } = useKeybinds();
     const inputRef = useRef<HTMLInputElement>(null);
     const searchFormRef = useRef<HTMLFormElement>(null);
     const searchRef = useRef<HTMLDivElement>(null);
@@ -279,102 +271,49 @@ export const useBookmarkSearch = (
         inputRef.current?.focus({ preventScroll: true });
     }, []);
 
-    useLayoutEffect(() => {
-        const handleHotkey = (event: KeyboardEvent) => {
-            if (!canUsePageKeyboard(event)) {
-                return;
-            }
-            const slash = getKeyboardKey(event) === '/';
-            if (slash || (event.key === ' ' && !event.shiftKey)) {
-                event.preventDefault();
-                if (slash) {
-                    setSearchValue('/');
-                    setSearchKeySequence('/');
-                    setBlockedTabLaunch(undefined);
-                }
-                focusSearchInput();
-                return;
-            }
-            if (
-                bookmarksLoading ||
-                globalThis.matchMedia(compactShortcutQuery).matches
-            ) {
-                return;
-            }
-            const key = getHotkey(event);
-            if (key === undefined) {
-                return;
-            }
-            const binding = keybinds.find((item) => item.key === key);
-            if (!binding) {
-                return;
-            }
-            const command = getSlashCommandResults('/').find(
-                (item) => `command:${item.command}` === binding.target
-            );
-            const bookmark = flattenedSearchItems.find(
-                (item) => `bookmark:${item.id}` === binding.target
-            );
-            if (command) {
-                event.preventDefault();
-                executeQuickLaunchCommand();
-            } else if (bookmark) {
-                event.preventDefault();
-                globalThis.location.href = bookmark.url;
-            } else if (binding.target.startsWith('folder:')) {
-                const match = getKeybindFolders(bookmarkTree).find(
-                    ({ folder }) => `folder:${folder.id}` === binding.target
-                );
-                if (match) {
-                    event.preventDefault();
-                    const blocked = getBookmarkLinks(
-                        match.folder.children
-                    ).filter((item) => !openBookmarkTab(item));
-                    setBlockedTabLaunch(
-                        blocked.length > 0
-                            ? { bookmarks: blocked, source: 'folder' }
-                            : undefined
-                    );
-                }
-            }
-        };
-        globalThis.addEventListener('keydown', handleHotkey);
-
-        // Let account and bookmark layout updates settle before consuming the initial press. A
-        // normal keydown remains synchronous once ready.
-        let current = true;
-        if (!bookmarksLoading && (!keybindsLoading || keybinds.length > 0)) {
-            queueMicrotask(() => {
-                if (!current) {
-                    return;
-                }
-                const key = takeStartupHotkey(scope);
-                if (
-                    keybinds.some(
-                        (binding) =>
-                            binding.key === key &&
-                            binding.target === 'command:quick-launch'
-                    )
-                ) {
-                    executeQuickLaunchCommand();
-                }
-            });
-        }
-        return () => {
-            current = false;
-            globalThis.removeEventListener('keydown', handleHotkey);
-        };
-    }, [
-        bookmarksLoading,
-        bookmarkTree,
-        executeQuickLaunchCommand,
-
-        flattenedSearchItems,
-        focusSearchInput,
-        keybinds,
-        keybindsLoading,
+    usePageKeyboard({
         scope,
-    ]);
+        bookmarksLoading,
+        quickLaunch: executeQuickLaunchCommand,
+        openSearch(slash) {
+            if (slash) {
+                setSearchValue('/');
+                setSearchKeySequence('/');
+                setBlockedTabLaunch(undefined);
+            }
+            focusSearchInput();
+        },
+        openTarget(target) {
+            if (target.startsWith('bookmark:')) {
+                const bookmark = flattenedSearchItems.find(
+                    (item) => `bookmark:${item.id}` === target
+                );
+                if (!bookmark) {
+                    return false;
+                }
+                globalThis.location.href = bookmark.url;
+                return true;
+            }
+            if (!target.startsWith('folder:')) {
+                return false;
+            }
+            const match = getKeybindFolders(bookmarkTree).find(
+                ({ folder }) => `folder:${folder.id}` === target
+            );
+            if (!match) {
+                return false;
+            }
+            const blocked = getBookmarkLinks(match.folder.children).filter(
+                (item) => !openBookmarkTab(item)
+            );
+            setBlockedTabLaunch(
+                blocked.length > 0
+                    ? { bookmarks: blocked, source: 'folder' }
+                    : undefined
+            );
+            return true;
+        },
+    });
 
     const updateSearchSuggestionsPosition = useCallback(() => {
         const rect =

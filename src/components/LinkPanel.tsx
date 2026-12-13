@@ -232,7 +232,9 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                         .filter(Boolean)
                         .join(' ')}
                     onMouseDown={(e) => {
-                        if (isSearchNav) {e.preventDefault();}
+                        if (isSearchNav) {
+                            e.preventDefault();
+                        }
                     }}
                     onMouseMove={startMouseNav}
                     onMouseLeave={endMouseNav}
@@ -337,8 +339,9 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                                     event.defaultPrevented ||
                                     event.nativeEvent.isComposing ||
                                     clickedCategory === undefined
-                                )
-                                    {return;}
+                                ) {
+                                    return;
+                                }
                                 event.preventDefault();
                                 event.stopPropagation();
                                 const category =
