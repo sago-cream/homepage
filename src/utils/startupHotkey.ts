@@ -15,7 +15,9 @@ interface StartupHotkey {
 
 declare global {
     interface Window {
-        __homepageFinishStartupSearch?: () => void;
+        __homepageFinishStartupSearch?: () =>
+            | { scope: string; value: string; pressedAt: number }
+            | undefined;
         __homepageStartupHotkey?: () => StartupHotkey | undefined;
     }
 }
@@ -27,6 +29,20 @@ export const getStartupHotkeyScript = (hasAuth: boolean): string => `
 (function () {
     if (location.pathname !== '/') return;
     var pending;
+    var submitted;
+    var currentScope = function () {
+        return (${hasAuth} && localStorage.getItem(${JSON.stringify(activeBookmarkUserStorageKey)})) || 'guest';
+    };
+    var cancelSubmit = function () { submitted = undefined; };
+    var submitSearch = function (event) {
+        if (event.defaultPrevented || !event.target.matches?.('.search-form')) return;
+        event.preventDefault();
+        var input = event.target.querySelector('.search-input');
+        if (!input || document.activeElement !== input || location.pathname !== '/') return;
+        try {
+            submitted = { scope: currentScope(), value: input.value, pressedAt: Date.now() };
+        } catch {}
+    };
     var clear = function () { pending = undefined; };
     var pageOwnsKey = function (event) {
         var page = ${JSON.stringify(pageTargetSelector)};
@@ -38,6 +54,16 @@ export const getStartupHotkeyScript = (hasAuth: boolean): string => `
     };
     // Search must receive focus before the next key, even if React has not hydrated.
     var openSearch = function (event) {
+        if (!event.defaultPrevented && !event.isComposing && event.target.matches?.('.search-input')) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.target.value = '';
+                event.target.blur();
+            } else if (event.key === 'Enter' && event.repeat) {
+                event.preventDefault();
+            }
+            return;
+        }
         if (!pageOwnsKey(event)) return;
         var slash = event.key === '/' || event.key === 'ㄥ' ||
             ((event.key === 'Process' || event.key === 'Unidentified') && event.code === 'Slash');
@@ -56,18 +82,28 @@ export const getStartupHotkeyScript = (hasAuth: boolean): string => `
     };
     addEventListener('keydown', openSearch);
     addEventListener('click', clickSearch);
+    addEventListener('submit', submitSearch);
+    addEventListener('input', cancelSubmit);
+    addEventListener('focusout', cancelSubmit);
+    addEventListener('blur', cancelSubmit);
+    addEventListener('pagehide', cancelSubmit);
     window.__homepageFinishStartupSearch = function () {
         removeEventListener('keydown', openSearch);
         removeEventListener('click', clickSearch);
+        removeEventListener('submit', submitSearch);
+        removeEventListener('input', cancelSubmit);
+        removeEventListener('focusout', cancelSubmit);
+        removeEventListener('blur', cancelSubmit);
+        removeEventListener('pagehide', cancelSubmit);
         delete window.__homepageFinishStartupSearch;
+        return submitted;
     };
     var capture = function (event) {
         if (event.repeat) return;
         clear();
         if (!pageOwnsKey(event) || event.shiftKey || matchMedia(${JSON.stringify(compactShortcutQuery)}).matches) return;
         try {
-            var scope = ${hasAuth} && localStorage.getItem(${JSON.stringify(activeBookmarkUserStorageKey)});
-            pending = { event: event, scope: scope || 'guest', pressedAt: Date.now() };
+            pending = { event: event, scope: currentScope(), pressedAt: Date.now() };
         } catch {}
     };
     addEventListener('keydown', capture);

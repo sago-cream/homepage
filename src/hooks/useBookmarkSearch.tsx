@@ -177,10 +177,18 @@ export const useBookmarkSearch = (
         SearchSuggestionsPosition | undefined
     >(undefined);
     const pendingSearchRef = useRef<
-        { keySequence: string; value: string; scope: string } | undefined
+        | {
+              keySequence: string;
+              value: string;
+              scope: string;
+              pressedAt: number;
+          }
+        | undefined
     >(undefined);
     useLayoutEffect(() => {
-        pendingSearchRef.current = undefined;
+        if (pendingSearchRef.current?.scope !== scope) {
+            pendingSearchRef.current = undefined;
+        }
         setBlockedTabLaunch(undefined);
         setRequestedId(undefined);
     }, [scope]);
@@ -256,14 +264,17 @@ export const useBookmarkSearch = (
     );
 
     useLayoutEffect(() => {
-        globalThis.window.__homepageFinishStartupSearch?.();
+        const submitted = globalThis.window.__homepageFinishStartupSearch?.();
         const input = inputRef.current;
         if (input && globalThis.document.activeElement === input) {
             setInputFocused(true);
             setSearchValue(input.value);
-            setSearchKeySequence(
-                getLatinKeySequenceAlias(input.value) ?? input.value
-            );
+            const keySequence =
+                getLatinKeySequenceAlias(input.value) ?? input.value;
+            setSearchKeySequence(keySequence);
+            if (submitted?.value === input.value) {
+                pendingSearchRef.current = { ...submitted, keySequence };
+            }
         }
     }, []);
 
@@ -435,6 +446,7 @@ export const useBookmarkSearch = (
                 pendingSearchRef.current = {
                     value,
                     keySequence: searchKeySequence,
+                    pressedAt: Date.now(),
                     scope,
                 };
                 return;
@@ -466,6 +478,8 @@ export const useBookmarkSearch = (
         pendingSearchRef.current = undefined;
         if (
             pending.scope === scope &&
+            Date.now() - pending.pressedAt <= 5000 &&
+            inputRef.current?.value === pending.value &&
             globalThis.document.activeElement === inputRef.current &&
             globalThis.location.pathname === '/'
         ) {

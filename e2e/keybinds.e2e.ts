@@ -368,3 +368,37 @@ test('bookmark navigation owns focus until dismissed', async ({
     await page.keyboard.press('/');
     await expect(page.locator('.search-input')).toBeFocused();
 });
+
+test('search submitted before hydration runs once and can be cancelled', async ({
+    page,
+}) => {
+    await seedLaunchShortcut(page);
+    const hydration = Promise.withResolvers<undefined>();
+    await page.route('**/_next/static/**/*.js', async (route) => {
+        await hydration.promise;
+        await route.continue();
+    });
+    try {
+        await page.goto('/', { waitUntil: 'commit' });
+        const input = page.locator('.search-input');
+        await input.waitFor({ state: 'attached' });
+        await page.keyboard.press('Slash');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Escape');
+        await expect(input).not.toBeFocused();
+        await expect(input).toHaveValue('');
+        await page.keyboard.press('Slash');
+        await page.keyboard.type('launch');
+        await page.keyboard.press('Enter');
+        await expect(input).toHaveValue('/launch');
+        expect(
+            await page.evaluate(() => sessionStorage.getItem('attempted-tabs'))
+        ).toBeNull();
+    } finally {
+        hydration.resolve(undefined);
+    }
+    await expect(page.locator('.quick-launch-fallback-links')).toBeVisible();
+    expect(
+        await page.evaluate(() => sessionStorage.getItem('attempted-tabs'))
+    ).toBe(JSON.stringify(['https://example.com/launch']));
+});
