@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-export const timeZoneStorageKey = 'homepage.timeZone';
+import { timeZoneStorageKey } from '@/utils/browserStorage';
+
 let sessionOverride: string | undefined;
 const changeEvent = 'homepage-time-zone-change';
 

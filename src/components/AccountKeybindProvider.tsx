@@ -10,7 +10,11 @@ import type { ReactElement, ReactNode } from 'react';
 import { KeybindContext, useBrowserKeybinds } from '@/hooks/useKeybinds';
 import type { KeybindControls } from '@/hooks/useKeybinds';
 import { readStorageValue, writeStorageValue } from '@/utils/browserStorage';
-import { parseKeybinds, validateKeybindPayload } from '@/utils/keybinds';
+import {
+    accountStorageKey,
+    parseKeybinds,
+    validateKeybindPayload,
+} from '@/utils/keybinds';
 import type { Keybind } from '@/utils/keybinds';
 
 const pendingControls: KeybindControls = {
@@ -19,9 +23,6 @@ const pendingControls: KeybindControls = {
     isLoading: true,
     saveKeybinds: () => false,
 };
-
-const accountStorageKey = (accountId: string) =>
-    `homepage.keybinds.user.${accountId}`;
 
 const readAccountKeybinds = async (response: Response): Promise<Keybind[]> => {
     if (!response.ok) {
