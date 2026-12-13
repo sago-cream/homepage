@@ -204,7 +204,9 @@ export const MobileBookmarks: React.FC<MobileBookmarksProps> = ({
                 }}
                 onTouchMove={(event) => {
                     const start = swipe.current;
-                    if (!start) {return;}
+                    if (!start) {
+                        return;
+                    }
                     const touch = event.touches[0];
                     const dx = touch.clientX - start.x;
                     const dy = Math.abs(touch.clientY - start.y);

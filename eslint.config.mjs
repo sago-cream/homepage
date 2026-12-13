@@ -2,16 +2,30 @@ import { completeConfigBase } from 'eslint-config-complete';
 import { defineConfig } from 'eslint/config';
 
 import { dialogFocusRules } from './scripts/eslint-rules/dialog-focus.mjs';
+import { pageKeyboardRule } from './scripts/eslint-rules/page-keyboard.mjs';
 
 export default defineConfig(
     ...completeConfigBase,
 
     {
-        plugins: { homepage: { rules: dialogFocusRules } },
+        plugins: {
+            homepage: {
+                rules: {
+                    ...dialogFocusRules,
+                    'page-keyboard': pageKeyboardRule,
+                },
+            },
+        },
         rules: {
             'homepage/stable-dialog-ref': 'error',
             'homepage/no-invalid-focus-effect': 'error',
         },
+    },
+
+    {
+        files: ['src/**/*.{ts,tsx,js,jsx}'],
+        ignores: ['src/hooks/usePageKeyboard.ts', '**/*.test.*'],
+        rules: { 'homepage/page-keyboard': 'error' },
     },
 
     {
