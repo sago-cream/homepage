@@ -29,6 +29,7 @@ export const KeybindSettingsSection = ({
         isSaving,
         syncError,
         retry,
+        resolveConflict,
         browserKeybinds,
     } = useKeybinds();
     const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -298,6 +299,31 @@ export const KeybindSettingsSection = ({
                         );
                     })}
                 </div>
+                {resolveConflict && (
+                    <div role='alert' className='settings-keybind-sync-error'>
+                        <p className='bookmark-manager-error'>
+                            {t.keybindConflict}
+                        </p>
+                        <button
+                            type='button'
+                            className='bookmark-workspace-secondary-button'
+                            onClick={() => {
+                                resolveConflict(false);
+                            }}
+                        >
+                            {t.keybindUseAccount}
+                        </button>
+                        <button
+                            type='button'
+                            className='bookmark-workspace-secondary-button'
+                            onClick={() => {
+                                resolveConflict(true);
+                            }}
+                        >
+                            {t.keybindKeepLocal}
+                        </button>
+                    </div>
+                )}
                 {syncError && (
                     <div role='alert' className='settings-keybind-sync-error'>
                         <p className='bookmark-manager-error'>

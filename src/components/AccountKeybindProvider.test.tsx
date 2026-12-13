@@ -43,6 +43,7 @@ test('account keybinds synchronize, serialize saves and never switch into guest 
     const updated = binding('updated', 'u');
     browser.localStorage.setItem(keybindStorageKey, JSON.stringify([guest]));
     const pending = Promise.withResolvers<Response>();
+    const reads = new Map<string, Promise<Response>>();
     const requests: Array<{ account: string; method: string }> = [];
     const originalFetch = globalThis.fetch;
     let delaySave = false;
@@ -62,6 +63,10 @@ test('account keybinds synchronize, serialize saves and never switch into guest 
                     ),
                 })
             );
+        }
+        const read = reads.get(account);
+        if (read) {
+            return read;
         }
         return Promise.resolve(
             Response.json({ keybinds: [account === 'a' ? first : second] })
@@ -141,6 +146,72 @@ test('account keybinds synchronize, serialize saves and never switch into guest 
         await show();
         expect(document.activeElement === input).toBe(true);
         expect(controls.keybinds).toEqual([guest]);
+        delaySave = false;
+        const checkPendingEdit = async (account: string) => {
+            const key = `homepage.keybinds.user.${account}`;
+            browser.localStorage.setItem(key, JSON.stringify([first]));
+            const load = Promise.withResolvers<Response>();
+            reads.set(account, load.promise);
+            const writes = () =>
+                requests.filter(
+                    (request) =>
+                        request.account === account && request.method === 'PUT'
+                );
+            await show(account);
+            expect(controls.canEdit).toBe(true);
+            expect(controls.isLoading).toBe(false);
+            expect(controls.keybinds).toEqual([first]);
+            await act(async () => {
+                controls.saveKeybinds([second]);
+                controls.saveKeybinds([updated]);
+                await Promise.resolve();
+            });
+            expect(controls.keybinds).toEqual([updated]);
+            expect(writes()).toHaveLength(0);
+            const changed = account === 'remote' || account === 'local';
+            await act(async () => {
+                load.resolve(
+                    account === 'offline'
+                        ? new Response('', { status: 503 })
+                        : Response.json({
+                              keybinds: [changed ? second : first],
+                          })
+                );
+                await Promise.resolve();
+            });
+            expect(controls.keybinds).toEqual([updated]);
+            if (account === 'offline') {
+                expect(controls.syncError).toBe(true);
+                expect(writes()).toHaveLength(0);
+                reads.set(
+                    account,
+                    Promise.resolve(Response.json({ keybinds: [first] }))
+                );
+                await act(async () => {
+                    controls.retry?.();
+                    await Promise.resolve();
+                });
+            }
+            if (changed) {
+                expect(writes()).toHaveLength(0);
+                expect(controls.resolveConflict).toBeDefined();
+                await act(async () => {
+                    controls.resolveConflict?.(account === 'local');
+                    await Promise.resolve();
+                });
+            }
+            expect(controls.resolveConflict).toBeUndefined();
+            expect(writes()).toHaveLength(account === 'remote' ? 0 : 1);
+            const expected = account === 'remote' ? second : updated;
+            expect(controls.keybinds).toEqual([expected]);
+            expect(
+                JSON.parse(browser.localStorage.getItem(key) ?? '[]')
+            ).toEqual([expected]);
+        };
+        await checkPendingEdit('warm');
+        await checkPendingEdit('remote');
+        await checkPendingEdit('local');
+        await checkPendingEdit('offline');
     } finally {
         await act(async () => {
             root.unmount();
