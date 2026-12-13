@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bookmark, ChevronLeft, ChevronRight, Link2 } from 'lucide-react';
 
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { BookmarkNodeData } from '@/types/bookmarks';
 import type { CategoryData } from '@/utils/bookmarkPresentation';
 import { createBookmarkIcon } from '@/utils/bookmarkPresentation';
@@ -14,7 +15,6 @@ interface MobileBookmarksProps {
     hidden: boolean;
     bookmarkTree: CategoryData[];
     onClearSearch: () => void;
-    onOpenChange: (isOpen: boolean) => void;
 }
 
 const closeSwipeThreshold = 72;
@@ -31,10 +31,13 @@ export const MobileBookmarks: React.FC<MobileBookmarksProps> = ({
     hidden,
     bookmarkTree,
     onClearSearch,
-    onOpenChange,
 }) => {
-    const swipeStartXRef = useRef<number | undefined>(undefined);
-    const [isOpen, setIsOpen] = useState(false);
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    const backRef = useRef<HTMLButtonElement>(null);
+    const mobile = useMediaQuery('(width < 37.5rem)');
+    const swipe = useRef<{ x: number; y: number; offset: number } | undefined>(
+        undefined
+    );
     const [navigationStack, setNavigationStack] = useState<
         MobileBookmarkFrame[]
     >([]);
@@ -43,25 +46,23 @@ export const MobileBookmarks: React.FC<MobileBookmarksProps> = ({
     const isRootFrame = currentFrame === undefined;
     const headerTitle = currentFrame?.title ?? bookmarksLabel;
 
-    const setPanelOpen = useCallback(
-        (nextIsOpen: boolean) => {
-            setIsOpen(nextIsOpen);
-            onOpenChange(nextIsOpen);
+    const resetSwipe = () => {
+        swipe.current = undefined;
+        setSwipeOffset(0);
+    };
 
-            if (!nextIsOpen) {
-                setNavigationStack([]);
-                setSwipeOffset(0);
-                swipeStartXRef.current = undefined;
-            }
-        },
-        [onOpenChange]
-    );
-
-    useEffect(() => {
-        if (disabled) {
-            setPanelOpen(false);
+    useLayoutEffect(() => {
+        if (!mobile || disabled || hidden) {
+            dialogRef.current?.close();
         }
-    }, [disabled, setPanelOpen]);
+    }, [mobile, disabled, hidden]);
+
+    useLayoutEffect(() => {
+        if (dialogRef.current?.open) {
+            dialogRef.current.scrollTop = 0;
+            backRef.current?.focus({ preventScroll: true });
+        }
+    }, [navigationStack]);
 
     useEffect(() => {
         setNavigationStack([]);
@@ -73,7 +74,7 @@ export const MobileBookmarks: React.FC<MobileBookmarksProps> = ({
             return;
         }
 
-        setPanelOpen(false);
+        dialogRef.current?.close();
     };
 
     const mobileBookmarkContent = ((): ReactNode => {
@@ -163,44 +164,68 @@ export const MobileBookmarks: React.FC<MobileBookmarksProps> = ({
                 }`}
                 type='button'
                 aria-label='Open bookmarks'
-                onClick={() => {
+                aria-haspopup='dialog'
+                disabled={disabled || hidden}
+                onClick={(event) => {
                     onClearSearch();
-                    setPanelOpen(true);
+                    event.currentTarget.focus({ preventScroll: true });
+                    dialogRef.current?.showModal();
                 }}
             >
                 <Bookmark className='icon' />
             </button>
-            <div
-                className={`mobile-bookmark-page ${isOpen ? 'open' : ''}`}
+            <dialog
+                ref={dialogRef}
+                className='mobile-bookmark-page'
+                aria-label={headerTitle}
+                onCancel={(event) => {
+                    event.preventDefault();
+                    goBack();
+                }}
+                onClose={() => {
+                    setNavigationStack([]);
+                    resetSwipe();
+                }}
                 style={
                     {
                         '--mobile-swipe-offset': `${swipeOffset}px`,
                     } as React.CSSProperties
                 }
-                aria-hidden={!isOpen}
                 onTouchStart={(event) => {
-                    swipeStartXRef.current = event.touches[0].clientX;
-                    setSwipeOffset(0);
+                    resetSwipe();
+                    if (event.touches.length === 1) {
+                        const touch = event.touches[0];
+                        swipe.current = {
+                            x: touch.clientX,
+                            y: touch.clientY,
+                            offset: 0,
+                        };
+                    }
                 }}
                 onTouchMove={(event) => {
-                    const startX = swipeStartXRef.current;
-                    if (startX === undefined) {
+                    const start = swipe.current;
+                    if (!start) {return;}
+                    const touch = event.touches[0];
+                    const dx = touch.clientX - start.x;
+                    const dy = Math.abs(touch.clientY - start.y);
+                    if (dy > 8 && dy > Math.abs(dx)) {
+                        resetSwipe();
                         return;
                     }
-                    const currentX = event.touches[0].clientX;
-                    setSwipeOffset(Math.max(0, currentX - startX));
+                    start.offset = Math.max(0, dx);
+                    setSwipeOffset(start.offset);
                 }}
+                onTouchCancel={resetSwipe}
                 onTouchEnd={() => {
-                    if (swipeOffset >= closeSwipeThreshold) {
-                        setPanelOpen(false);
-                        return;
+                    if ((swipe.current?.offset ?? 0) >= closeSwipeThreshold) {
+                        dialogRef.current?.close();
                     }
-                    setSwipeOffset(0);
-                    swipeStartXRef.current = undefined;
+                    resetSwipe();
                 }}
             >
                 <div className='mobile-bookmark-header'>
                     <button
+                        ref={backRef}
                         className='mobile-bookmark-back'
                         type='button'
                         aria-label={isRootFrame ? 'Close bookmarks' : 'Back'}
@@ -220,7 +245,7 @@ export const MobileBookmarks: React.FC<MobileBookmarksProps> = ({
                 >
                     {mobileBookmarkContent}
                 </div>
-            </div>
+            </dialog>
         </>
     );
 };

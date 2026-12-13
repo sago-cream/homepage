@@ -81,9 +81,11 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
     );
     const [debugMenuAim, setDebugMenuAim] = useState(false);
     const [showMenuAimDebug, setShowMenuAimDebug] = useState(false);
-    const [isMobileOpen, setIsMobileOpen] = useState(false);
-    const [clickedCategory, setClickedCategory] = useState<number>();
-    const [clickedFolderPath, setClickedFolderPath] = useState<string[]>([]);
+    const [selection, setSelection] = useState<{
+        category: number;
+        path: string[];
+    }>();
+    const clickedCategory = selection?.category;
     const panelRef = useRef<HTMLElement>(null);
     const [layerRoot, setLayerRoot] = useState<HTMLDivElement>();
     const attachLayerRoot = useCallback((element: HTMLDivElement | null) => {
@@ -122,8 +124,7 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
             return;
         }
 
-        setClickedCategory(undefined);
-        setClickedFolderPath([]);
+        setSelection(undefined);
     }, [hidden, isSearchNav]);
 
     useEffect(() => {
@@ -143,8 +144,7 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                 ) {
                     focused.blur();
                 }
-                setClickedCategory(undefined);
-                setClickedFolderPath([]);
+                setSelection(undefined);
                 resetMouseNav();
             }
         };
@@ -161,35 +161,34 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
 
     const selectCategory = useCallback(
         (categoryIndex: number) => {
-            setClickedCategory((currentCategory) =>
-                currentCategory === categoryIndex &&
-                clickedFolderPath.length === 0
+            setSelection((current) =>
+                current?.category === categoryIndex && current.path.length === 0
                     ? undefined
-                    : categoryIndex
+                    : { category: categoryIndex, path: [] }
             );
-            setClickedFolderPath([]);
             onClearSearch();
         },
-        [clickedFolderPath.length, onClearSearch]
+        [onClearSearch]
     );
 
     const selectFolder = useCallback(
-        (categoryIndex: number, folderPath: readonly string[]) => {
-            setClickedCategory(categoryIndex);
-            setClickedFolderPath(
-                areFolderPathsEqual(clickedFolderPath, folderPath)
-                    ? folderPath.slice(0, -1)
-                    : [...folderPath]
-            );
+        (category: number, folderPath: readonly string[]) => {
+            setSelection((current) => ({
+                category,
+                path:
+                    current?.category === category &&
+                    areFolderPathsEqual(current.path, folderPath)
+                        ? folderPath.slice(0, -1)
+                        : [...folderPath],
+            }));
             onClearSearch();
         },
-        [clickedFolderPath, onClearSearch]
+        [onClearSearch]
     );
 
     const selectLink = useCallback(
-        (categoryIndex: number, folderPath: readonly string[]) => {
-            setClickedCategory(categoryIndex);
-            setClickedFolderPath([...folderPath]);
+        (category: number, folderPath: readonly string[]) => {
+            setSelection({ category, path: [...folderPath] });
             onClearSearch();
         },
         [onClearSearch]
@@ -233,12 +232,12 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                         .filter(Boolean)
                         .join(' ')}
                     onMouseDown={(e) => {
-                        e.preventDefault();
+                        if (isSearchNav) {e.preventDefault();}
                     }}
                     onMouseMove={startMouseNav}
                     onMouseLeave={endMouseNav}
                     aria-hidden={hidden}
-                    aria-expanded={isLockedOpen || isExpanded || isMobileOpen}
+                    inert={hidden}
                 >
                     {showMenuAimDebug && (
                         <button
@@ -271,7 +270,6 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                         }
                         hidden={hidden}
                         onClearSearch={onClearSearch}
-                        onOpenChange={setIsMobileOpen}
                     />
                     <UserFloatingBar
                         className='mobile-user-floating-bar'
@@ -304,39 +302,53 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                                 <PanelLeft className='icon' />
                             )}
                         </button>
-                        {!isLockedOpen &&
-                            !isExpanded &&
-                            !isMobileOpen &&
-                            !isMouseNav && (
-                                <button
-                                    className='panel-lock-trigger theme-toggle-trigger'
-                                    type='button'
-                                    aria-label={t.theme}
-                                    title={t.theme}
-                                    onClick={(event) => {
-                                        runThemeTransition({
-                                            button: event.currentTarget,
-                                            isDarkMode:
-                                                globalThis.document
-                                                    .documentElement.dataset
-                                                    .theme === 'dark',
-                                        });
-                                    }}
-                                >
-                                    <Sun
-                                        className='icon theme-icon-light'
-                                        aria-hidden
-                                    />
-                                    <Moon
-                                        className='icon theme-icon-dark'
-                                        aria-hidden
-                                    />
-                                </button>
-                            )}
+                        {!isLockedOpen && !isExpanded && !isMouseNav && (
+                            <button
+                                className='panel-lock-trigger theme-toggle-trigger'
+                                type='button'
+                                aria-label={t.theme}
+                                title={t.theme}
+                                onClick={(event) => {
+                                    runThemeTransition({
+                                        button: event.currentTarget,
+                                        isDarkMode:
+                                            globalThis.document.documentElement
+                                                .dataset.theme === 'dark',
+                                    });
+                                }}
+                            >
+                                <Sun
+                                    className='icon theme-icon-light'
+                                    aria-hidden
+                                />
+                                <Moon
+                                    className='icon theme-icon-dark'
+                                    aria-hidden
+                                />
+                            </button>
+                        )}
                     </div>
                     <BookmarkPanelLayersContext value={layerRoot}>
                         <div
                             ref={attachLayerRoot}
+                            onKeyDown={(event) => {
+                                if (
+                                    event.key !== 'Escape' ||
+                                    event.defaultPrevented ||
+                                    event.nativeEvent.isComposing ||
+                                    clickedCategory === undefined
+                                )
+                                    {return;}
+                                event.preventDefault();
+                                event.stopPropagation();
+                                const category =
+                                    event.currentTarget.querySelector<HTMLButtonElement>(
+                                        '.category.clicked'
+                                    );
+                                setSelection(undefined);
+                                resetMouseNav();
+                                category?.focus({ preventScroll: true });
+                            }}
                             data-menu-level
                             className={[
                                 'link-tree',
@@ -364,8 +376,8 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                                         index={i}
                                         clickedCategory={clickedCategory}
                                         clickedFolderPath={
-                                            clickedCategory === i + 1
-                                                ? clickedFolderPath
+                                            selection?.category === i + 1
+                                                ? selection.path
                                                 : []
                                         }
                                         selectedCategory={selectedCategory}
