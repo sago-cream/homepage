@@ -26,6 +26,7 @@
         "@types/react-dom": "^19.2.3",
         "complete-lint": "^5.1.5",
         "complete-node": "^1.1.0",
+        "esbuild": "0.27.0",
         "eslint": "^9.39.1",
         "eslint-config-complete": "^4.1.4",
         "eslint-plugin-import": "^2.32.0",

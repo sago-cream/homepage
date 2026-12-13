@@ -1,3 +1,4 @@
+import { buildSync } from 'esbuild';
 import type { NextConfig } from 'next';
 
 const securityHeaders = [
@@ -20,6 +21,17 @@ const securityHeaders = [
 ] as const;
 
 const nextConfig: NextConfig = {
+    // Bundle the same shortcut and launch code into the static head, with no extra request.
+    env: {
+        HOMEPAGE_STARTUP_SCRIPT: buildSync({
+            entryPoints: ['src/startup.ts'],
+            bundle: true,
+            minify: true,
+            write: false,
+            platform: 'browser',
+            target: 'es2022',
+        }).outputFiles[0].text,
+    },
     allowedDevOrigins: ['*.lhr.life'],
     async headers() {
         return [

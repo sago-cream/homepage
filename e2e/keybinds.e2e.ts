@@ -47,37 +47,86 @@ const seedLaunchShortcut = async (page: Page) => {
     });
 };
 
-test('the first Quick Launch hotkey works before hydration', async ({
-    page,
-}, testInfo) => {
-    test.skip(testInfo.project.name === 'mobile-chromium', 'Desktop keybinds');
-    await seedLaunchShortcut(page);
-    const hydration = Promise.withResolvers<undefined>();
-    await page.route('**/_next/static/**/*.js', async (route) => {
-        await hydration.promise;
-        await route.continue();
+const withholdBookmarks = async (page: Page) =>
+    await page.evaluate(() => {
+        const value = localStorage.getItem('homepage.bookmarks');
+        if (!value) {
+            throw new Error('Missing seeded bookmarks');
+        }
+        localStorage.removeItem('homepage.bookmarks');
+        return value;
     });
-    try {
-        await page.goto('/', { waitUntil: 'commit' });
-        await page.locator('.search-input').waitFor({ state: 'attached' });
-        await page.keyboard.press('f');
-        expect(
-            await page.evaluate(() => sessionStorage.getItem('attempted-tabs'))
-        ).toBeNull();
-    } finally {
-        hydration.resolve(undefined);
-    }
-    await expect(
-        page
-            .locator('.quick-launch-fallback-links')
-            .getByRole('link', { name: 'Launch link' })
-    ).toBeVisible();
-    expect(
-        await page.evaluate(() =>
-            JSON.parse(sessionStorage.getItem('attempted-tabs') ?? '[]')
-        )
-    ).toEqual(['https://example.com/launch']);
-});
+const restoreBookmarks = async (page: Page, cached: string) => {
+    await page.evaluate((value) => {
+        localStorage.setItem('homepage.bookmarks', value);
+    }, cached);
+};
+
+for (const warm of [true, false]) {
+    test(
+        warm
+            ? 'warm Quick Launch opens in the first keydown before hydration'
+            : 'cold Quick Launch replays once when bookmarks become available',
+        async ({ page }, testInfo) => {
+            test.skip(
+                testInfo.project.name === 'mobile-chromium',
+                'Desktop keybinds'
+            );
+            await seedLaunchShortcut(page);
+            const hydration = Promise.withResolvers<undefined>();
+            await page.route('**/_next/static/**/*.js', async (route) => {
+                await hydration.promise;
+                await route.continue();
+            });
+            try {
+                await page.goto('/', { waitUntil: 'commit' });
+                await page
+                    .locator('.search-input')
+                    .waitFor({ state: 'attached' });
+                const cached = warm ? undefined : await withholdBookmarks(page);
+                await page.evaluate(() => {
+                    // Check synchronously in the same event, with all React chunks still held back.
+                    globalThis.addEventListener(
+                        'keydown',
+                        () => {
+                            sessionStorage.setItem(
+                                'during-keydown',
+                                sessionStorage.getItem('attempted-tabs') ??
+                                    'none'
+                            );
+                        },
+                        { once: true }
+                    );
+                });
+                await page.keyboard.press('f');
+                expect(
+                    await page.evaluate(() =>
+                        sessionStorage.getItem('during-keydown')
+                    )
+                ).toBe(
+                    warm
+                        ? JSON.stringify(['https://example.com/launch'])
+                        : 'none'
+                );
+                if (cached) {
+                    await restoreBookmarks(page, cached);
+                }
+            } finally {
+                hydration.resolve(undefined);
+            }
+            await expect(
+                page
+                    .locator('.quick-launch-fallback-links')
+                    .getByRole('link', { name: 'Launch link' })
+            ).toBeVisible();
+            expect(
+                await page.evaluate(() =>
+                    JSON.parse(sessionStorage.getItem('attempted-tabs') ?? '[]')
+                )
+            ).toEqual(['https://example.com/launch']);
+        }
+    );
+}
 
 for (const opener of ['Space', 'Slash', 'Click'] as const) {
     test(`rapid search typing after ${opener} never launches a startup hotkey`, async ({
@@ -98,7 +147,10 @@ for (const opener of ['Space', 'Slash', 'Click'] as const) {
         try {
             await page.goto('/', { waitUntil: 'commit' });
             await input.waitFor({ state: 'attached' });
+            // A cold press is buffered, then cancelled when search takes focus.
+            const cached = await withholdBookmarks(page);
             await page.keyboard.press('f');
+            await restoreBookmarks(page, cached);
             await (opener === 'Click'
                 ? page.locator('.search-icon').click()
                 : page.keyboard.press(opener));

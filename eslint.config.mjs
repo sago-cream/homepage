@@ -24,7 +24,7 @@ export default defineConfig(
 
     {
         files: ['src/**/*.{ts,tsx,js,jsx}'],
-        ignores: ['src/hooks/usePageKeyboard.ts', '**/*.test.*'],
+        ignores: ['src/utils/pageKeyboard.ts', '**/*.test.*'],
         rules: { 'homepage/page-keyboard': 'error' },
     },
 

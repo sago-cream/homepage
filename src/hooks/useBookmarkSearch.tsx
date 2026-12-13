@@ -12,9 +12,13 @@ import type React from 'react';
 import { usePageKeyboard } from '@/hooks/usePageKeyboard';
 import type { BookmarkCategoryData, BookmarkLinkData } from '@/types/bookmarks';
 import { getBookmarkLinks } from '@/utils/bookmarks';
-import { getDailyLaunchWindow, isDailyResetTime } from '@/utils/dailyLaunch';
 import { getKeybindFolders } from '@/utils/keybinds';
 import { getLatinKeySequenceAlias } from '@/utils/keyboard';
+import {
+    launchBookmarks,
+    openBookmarkTab,
+    recordOpenedQuickLaunchLink,
+} from '@/utils/launchBookmarks';
 import { getQuickLaunchBookmarks } from '@/utils/quickLaunch';
 import type {
     LinkItem,
@@ -29,18 +33,9 @@ import {
 } from '@/utils/search';
 
 interface BlockedTabLaunch {
-    bookmarks: BookmarkLinkData[];
+    bookmarks: readonly BookmarkLinkData[];
     source: 'folder' | 'quick-launch';
 }
-
-const openBookmarkTab = (bookmark: BookmarkLinkData): boolean => {
-    const openedTab = globalThis.open(bookmark.url, '_blank');
-    if (openedTab) {
-        openedTab.opener = undefined;
-        return true;
-    }
-    return false;
-};
 
 const defaultMotionTrackingMs = 2000;
 
@@ -57,52 +52,6 @@ const getSearchKeySequenceInput = (
     }
 
     return undefined;
-};
-
-const dailyLaunchKey = (bookmark: BookmarkLinkData, scope: string): string =>
-    `homepage.dailyLaunch.${scope}.${bookmark.id}`;
-
-const shouldOpenQuickLaunchLink = (
-    bookmark: BookmarkLinkData,
-    scope: string,
-    date: Date,
-    timeZone?: string
-): boolean => {
-    if (!isDailyResetTime(bookmark.dailyResetTime)) {
-        return true;
-    }
-    try {
-        const saved = globalThis.localStorage.getItem(
-            dailyLaunchKey(bookmark, scope)
-        );
-        const openedAt = saved ? new Date(saved) : undefined;
-        return (
-            openedAt === undefined ||
-            !Number.isFinite(openedAt.getTime()) ||
-            getDailyLaunchWindow(openedAt, bookmark.dailyResetTime, timeZone) <
-                getDailyLaunchWindow(date, bookmark.dailyResetTime, timeZone)
-        );
-    } catch {
-        return true;
-    }
-};
-
-const recordOpenedQuickLaunchLink = (
-    bookmark: BookmarkLinkData,
-    scope: string,
-    date: Date
-): void => {
-    if (!isDailyResetTime(bookmark.dailyResetTime)) {
-        return;
-    }
-    try {
-        globalThis.localStorage.setItem(
-            dailyLaunchKey(bookmark, scope),
-            date.toISOString()
-        );
-    } catch {
-        // Ignore inaccessible browser storage.
-    }
 };
 
 const getMaxCssTime = (value: string): number =>
@@ -218,35 +167,25 @@ export const useBookmarkSearch = (
     const selectedSearchResult =
         active?.kind === 'bookmark' ? active.link : undefined;
 
+    const showBlockedLinks = useCallback(
+        (bookmarks: readonly BookmarkLinkData[]) => {
+            setBlockedTabLaunch(
+                bookmarks.length > 0
+                    ? { bookmarks, source: 'quick-launch' }
+                    : undefined
+            );
+        },
+        []
+    );
     const executeQuickLaunchCommand = useCallback(() => {
-        const nextBlockedLinks: BookmarkLinkData[] = [];
-        const date = new Date();
-        let opened = false;
-
-        for (const bookmark of getQuickLaunchBookmarks(bookmarkTree)) {
-            if (!shouldOpenQuickLaunchLink(bookmark, scope, date, timeZone)) {
-                continue;
-            }
-            if (openBookmarkTab(bookmark)) {
-                opened = true;
-                recordOpenedQuickLaunchLink(bookmark, scope, date);
-            } else {
-                nextBlockedLinks.push(bookmark);
-            }
-        }
-
-        if (opened && nextBlockedLinks.length === 0) {
-            globalThis.requestAnimationFrame(() => {
-                Reflect.apply(globalThis.close, globalThis, []);
-            });
-        }
-
-        setBlockedTabLaunch(
-            nextBlockedLinks.length > 0
-                ? { bookmarks: nextBlockedLinks, source: 'quick-launch' }
-                : undefined
+        showBlockedLinks(
+            launchBookmarks(
+                getQuickLaunchBookmarks(bookmarkTree),
+                scope,
+                timeZone
+            )
         );
-    }, [bookmarkTree, scope, timeZone]);
+    }, [bookmarkTree, scope, timeZone, showBlockedLinks]);
 
     const onSelect = useCallback(
         (option: SearchOption) => {
@@ -286,6 +225,7 @@ export const useBookmarkSearch = (
         scope,
         bookmarksLoading,
         quickLaunch: executeQuickLaunchCommand,
+        showBlockedLinks,
         openSearch(slash) {
             if (slash) {
                 setSearchValue('/');
