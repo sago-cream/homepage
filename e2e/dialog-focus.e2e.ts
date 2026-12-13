@@ -37,7 +37,13 @@ test('editing a bookmark accepts typing immediately and saves both fields', asyn
     await expect(title).toHaveValue('Example edited');
     await expect(title).toBeFocused();
     await url.click();
+    await url.press('Home');
+    await expect(url).toHaveJSProperty('selectionStart', 0);
     await url.press('End');
+    await expect(url).toHaveJSProperty(
+        'selectionStart',
+        'https://example.com/'.length
+    );
     await page.keyboard.type('saved');
     await expect(url).toHaveValue('https://example.com/saved');
     await expect(url).toBeFocused();
