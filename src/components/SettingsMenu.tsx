@@ -264,7 +264,6 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     const navigationRef = useRef<HTMLElement>(null);
     const [pendingSearchResult, setPendingSearchResult] =
         useState<SettingsSearchResult>();
-    const openDropdownIdRef = useRef(openDropdownId);
     const settingsTitleRef = useRef<HTMLHeadingElement>(null);
     const returnFocusRef = useRef<HTMLElement | undefined>(undefined);
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -275,7 +274,6 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     const lastSectionRef = useRef<SettingsSectionId | undefined>(routeSection);
     const isMobileDetailRef = useRef(isMobileDetail);
     const focusedViewRef = useRef<string | undefined>(undefined);
-    openDropdownIdRef.current = openDropdownId;
     isMobileDetailRef.current = isMobileDetail;
     if (routeSection !== undefined) {
         lastSectionRef.current = routeSection;
@@ -375,27 +373,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         }
 
         const previouslyFocused = returnFocusRef.current;
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && !event.defaultPrevented) {
-                event.preventDefault();
-                if (openDropdownIdRef.current !== undefined) {
-                    setOpenDropdownId(undefined);
-                    return;
-                }
-                if (isMobileDetailRef.current) {
-                    requestSettingsCategories();
-                } else {
-                    requestSettingsClose();
-                }
-            }
-        };
-
-        globalThis.document.addEventListener('keydown', onKeyDown);
         settingsTitleRef.current?.focus({ preventScroll: true });
 
         return () => {
-            globalThis.document.removeEventListener('keydown', onKeyDown);
-
             if (
                 previouslyFocused instanceof HTMLElement &&
                 previouslyFocused.isConnected &&
@@ -411,7 +391,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 fallback?.focus();
             }
         };
-    }, [isOpen, requestSettingsClose, requestSettingsCategories]);
+    }, [isOpen]);
 
     useLayoutEffect(() => {
         if (!isOpen) {
@@ -660,6 +640,16 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             ? undefined
             : Math.round(wallpaperControls.progress);
 
+    const dismissSettingsLayer = () => {
+        if (openDropdownId !== undefined) {
+            setOpenDropdownId(undefined);
+        } else if (isMobileDetail) {
+            requestSettingsCategories();
+        } else {
+            requestSettingsClose();
+        }
+    };
+
     const attachSettingsDialog = useCallback(
         (element: HTMLDialogElement | null) => {
             if (element && !element.open) {
@@ -699,14 +689,34 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                   >
                       <dialog
                           ref={attachSettingsDialog}
+                          onKeyDownCapture={(event) => {
+                              // Composition belongs to the IME, including Escape and Enter.
+                              if (event.nativeEvent.isComposing) {
+                                  event.stopPropagation();
+                              } else if (
+                                  event.key === 'Escape' &&
+                                  event.repeat
+                              ) {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                              }
+                          }}
+                          onKeyDown={(event) => {
+                              if (
+                                  event.key === 'Escape' &&
+                                  !event.defaultPrevented &&
+                                  event.target instanceof Element &&
+                                  event.target.closest('dialog') ===
+                                      event.currentTarget
+                              ) {
+                                  event.preventDefault();
+                                  dismissSettingsLayer();
+                              }
+                          }}
                           onCancel={(event) => {
                               if (event.target === event.currentTarget) {
                                   event.preventDefault();
-                                  if (isMobileDetail) {
-                                      requestSettingsCategories();
-                                  } else {
-                                      requestSettingsClose();
-                                  }
+                                  dismissSettingsLayer();
                               }
                           }}
                           className='settings-page'
