@@ -8,6 +8,7 @@ import {
     localeCookieName,
     localeStorageKey,
 } from '@/constants/i18n';
+import { useHydrated } from '@/hooks/useHydrated';
 import { isBrowser } from '@/utils/browserEnv';
 import { readStorageValue, writeStorageValue } from '@/utils/browserStorage';
 import { writePreferenceCookie } from '@/utils/preferenceCookies';
@@ -77,9 +78,10 @@ export const useLocale = (
         };
     }, []);
 
+    const visibleLocale = useHydrated() ? locale : initialLocale;
     return {
-        locale,
+        locale: visibleLocale,
         setLocale,
-        t: getMessages(locale),
+        t: getMessages(visibleLocale),
     };
 };

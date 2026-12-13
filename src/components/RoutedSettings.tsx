@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useCallback, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 
 import type { BookmarkControls } from '@/hooks/useBookmarks';
+import { useHydrated } from '@/hooks/useHydrated';
 import type { InitialAppPreferences } from '@/types/preferences';
-import { getSettingsSection } from '@/utils/settingsNavigation';
+import {
+    getSettingsSection,
+    navigateSettings,
+} from '@/utils/settingsNavigation';
 import { SettingsMenu } from './SettingsMenu';
 import { WallpaperSettingsMenu } from './WallpaperSettingsMenu';
 
@@ -13,28 +17,24 @@ export const RoutedSettings: React.FC<{
     isSupabaseEnabled: boolean;
 }> = ({ bookmarkControls, initialPreferences, isSupabaseEnabled }) => {
     const pathname = usePathname();
-    const router = useRouter();
-    const [hasMounted, setHasMounted] = useState(false);
+    const isOpen =
+        pathname === '/settings' || getSettingsSection(pathname) !== undefined;
     useEffect(() => {
-        setHasMounted(true);
+        document.title = isOpen ? 'Settings · Homepage' : 'Homepage';
+    }, [isOpen]);
+    const hasMounted = useHydrated();
+    const onOpenChange = useCallback((nextOpen: boolean) => {
+        if (!nextOpen) {
+            navigateSettings('/');
+        }
     }, []);
-    const onOpenChange = useCallback(
-        (isOpen: boolean) => {
-            if (!isOpen) {
-                router.push('/', { scroll: false });
-            }
-        },
-        [router]
-    );
     if (!hasMounted) {
         return undefined;
     }
     const props = {
         bookmarkControls,
         initialPreferences,
-        isOpen:
-            pathname === '/settings' ||
-            getSettingsSection(pathname) !== undefined,
+        isOpen,
         isTriggerHidden: true,
         onOpenChange,
     };

@@ -132,3 +132,51 @@ test('settings dismiss one layer per Escape and leave composition to the input',
         testInfo.project.name === 'mobile-chromium' ? '/settings' : '/'
     );
 });
+
+test('Settings opens, switches and closes without route requests', async ({
+    page,
+}, testInfo) => {
+    const mobile = testInfo.project.name === 'mobile-chromium';
+    await page.goto('/');
+    await page.waitForFunction(
+        () => !globalThis.window.__homepageFinishStartupSearch
+    );
+    const routes: string[] = [];
+    await page.route('**/*', async (route) => {
+        const request = route.request();
+        if (request.headers().rsc || request.isNavigationRequest()) {
+            routes.push(request.url());
+            await route.abort();
+            return;
+        }
+        await route.continue();
+    });
+    if (!mobile) {
+        await page
+            .getByRole('button', { name: 'Lock bookmark panel open' })
+            .click();
+    }
+    if (mobile) {
+        await page.locator('.user-menu-trigger:visible').first().click();
+    }
+    await page.locator('a[href="/settings"]:visible').first().click();
+    const preferences = page.locator('[data-section="preferences"]');
+    await expect(preferences).toBeVisible();
+    await expect(page).toHaveTitle('Settings · Homepage');
+    await preferences.click();
+    await expect(page.locator('#language-picker')).toBeVisible();
+    await expect(page).toHaveURL('/settings/preferences');
+    await page.keyboard.press('Escape');
+    if (mobile) {
+        await expect(preferences).toBeVisible();
+        await page.keyboard.press('Escape');
+    }
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await expect(page).toHaveTitle('Homepage');
+    await page.goBack();
+    await expect(page.locator('dialog[open]')).toBeVisible();
+    await page.goForward();
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    expect(routes).toEqual([]);
+});

@@ -1,6 +1,6 @@
 // eslint-disable-next-line import-x/no-extraneous-dependencies -- Playwright is only used for browser tests.
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { APIResponse, Page } from '@playwright/test';
 
 const seedLaunchShortcut = async (page: Page) => {
     await page.addInitScript(() => {
@@ -453,4 +453,47 @@ test('search submitted before hydration runs once and can be cancelled', async (
     expect(
         await page.evaluate(() => sessionStorage.getItem('attempted-tabs'))
     ).toBe(JSON.stringify(['https://example.com/launch']));
+});
+
+test('cached bookmarks stay interactive while Settings code is delayed', async ({
+    page,
+}, testInfo) => {
+    await seedLaunchShortcut(page);
+    const release = Promise.withResolvers<undefined>();
+    const hydrationErrors: string[] = [];
+    page.on('pageerror', (error) => hydrationErrors.push(error.message));
+    let held = false;
+    await page.route('**/_next/static/chunks/*.js*', async (route) => {
+        // eslint-disable-next-line complete/no-object-any -- Playwright exposes an untyped JSON method. Only the script text is read.
+        const response: APIResponse = await route.fetch();
+        const script = await response.text();
+        if (script.includes('settings-page-sidebar-button')) {
+            held = true;
+            await release.promise;
+        }
+        await route.fulfill({ response });
+    });
+    try {
+        await page.goto('/', { waitUntil: 'commit' });
+        await expect.poll(() => held).toBe(true);
+        if (testInfo.project.name === 'mobile-chromium') {
+            await page.getByRole('button', { name: 'Open bookmarks' }).tap();
+            await expect(
+                page.getByRole('button', { name: 'Work' })
+            ).toBeVisible();
+        } else {
+            await page
+                .getByRole('button', { name: 'Lock bookmark panel open' })
+                .press('Enter');
+            const category = page
+                .locator('.category')
+                .filter({ hasText: 'Work' });
+            await category.press('Enter');
+            await expect(category).toHaveAttribute('aria-expanded', 'true');
+        }
+    } finally {
+        release.resolve(undefined);
+    }
+    await page.waitForLoadState('load');
+    expect(hydrationErrors).toEqual([]);
 });
