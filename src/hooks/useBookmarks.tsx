@@ -17,12 +17,17 @@ import {
     serializeBrowserBookmarks,
 } from '@/utils/bookmarks';
 import { isBrowser } from '@/utils/browserEnv';
-import { activeBookmarkUserStorageKey } from '@/utils/browserStorage';
+import {
+    activeBookmarkUserStorageKey,
+    getUserBookmarkStorageKey,
+    guestBookmarkStorageKey,
+    removeStorageValue,
+    userBookmarkStorageKeyPrefix,
+    writeStorageValue,
+} from '@/utils/browserStorage';
 import { migrateQuickLaunchSelection } from '@/utils/quickLaunch';
 
 const bookmarkApiPath = '/api/bookmarks';
-const guestBookmarkStorageKey = 'homepage.bookmarks';
-const userBookmarkStorageKeyPrefix = 'homepage.bookmarks.user';
 const bookmarkStorageVersion = 3;
 
 type BookmarkStatusMessageKey =
@@ -202,9 +207,6 @@ const storeBookmarkTree = (
     );
 };
 
-const getUserBookmarkStorageKey = (userId: string): string =>
-    `${userBookmarkStorageKeyPrefix}.${userId}`;
-
 const readGuestBookmarkData = (): StoredBookmarkData =>
     readStoredBookmarkData(guestBookmarkStorageKey);
 
@@ -254,16 +256,6 @@ const readActiveUserBookmarkData = (): ActiveUserBookmarkData => {
     }
 };
 
-const clearActiveBookmarkUser = (): void => {
-    try {
-        if (isBrowser()) {
-            globalThis.localStorage.removeItem(activeBookmarkUserStorageKey);
-        }
-    } catch {
-        // Signing out must still work when browser storage is unavailable.
-    }
-};
-
 const storeGuestBookmarkTree = (
     bookmarkTree: readonly BookmarkCategoryData[],
     bookmarkTrash: readonly BookmarkTrashItemData[]
@@ -281,7 +273,6 @@ const storeUserBookmarkTree = (
         bookmarkTree,
         bookmarkTrash
     );
-    globalThis.localStorage.setItem(activeBookmarkUserStorageKey, userId);
 };
 
 const normalizeInputText = (value: string): string =>
@@ -734,6 +725,19 @@ export const useBookmarks = (
         ]
     );
 
+    // Only session changes can select a cache. Late saves and refreshes from a different tab must
+    // never reactivate a previous account.
+    useLayoutEffect(() => {
+        if (!hasAuth || !isAuthLoaded) {
+            return;
+        }
+        if (remoteUserId === undefined) {
+            removeStorageValue(activeBookmarkUserStorageKey);
+        } else {
+            writeStorageValue(activeBookmarkUserStorageKey, remoteUserId);
+        }
+    }, [hasAuth, isAuthLoaded, remoteUserId]);
+
     useLayoutEffect(() => {
         if (hasAuth && !isAuthLoaded) {
             setIsLoading(initialStoredData.categories === undefined);
@@ -745,7 +749,6 @@ export const useBookmarks = (
                 return undefined;
             }
 
-            clearActiveBookmarkUser();
             const storedBookmarkData = readGuestBookmarkData();
 
             setBookmarkTree(storedBookmarkData.categories ?? emptyBookmarkTree);

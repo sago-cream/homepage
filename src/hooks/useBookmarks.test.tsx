@@ -354,3 +354,19 @@ test('an import finishing after an account switch cannot replace the new account
     expect(controls.bookmarkTree).toEqual([category]);
     expect(controls.saveState).toBe('saved');
 });
+
+test('a session switch selects its cache immediately and a late refresh cannot change the active account', async () => {
+    const response = Promise.withResolvers<Response>();
+    globalThis.fetch = mock(() => response.promise) as unknown as typeof fetch;
+    const key = 'homepage.bookmarks.active-user';
+    browser.localStorage.setItem(key, 'previous');
+    await render();
+    expect(browser.localStorage.getItem(key)).toBe('user-a');
+    // Another tab switched accounts while the refresh was in flight.
+    browser.localStorage.setItem(key, 'user-b');
+    await act(async () => {
+        response.resolve(Response.json({ categories: [category] }));
+    });
+    expect(readCache('user-a').categories?.[0]?.id).toBe('work');
+    expect(browser.localStorage.getItem(key)).toBe('user-b');
+});

@@ -1,137 +1,266 @@
-import { activeBookmarkUserStorageKey } from './browserStorage';
+import type { BookmarkLinkData } from '@/types/bookmarks';
+import { coerceBookmarkTree } from './bookmarks';
 import {
+    activeBookmarkUserStorageKey,
+    getUserBookmarkStorageKey,
+    guestBookmarkStorageKey,
+    timeZoneStorageKey,
+} from './browserStorage';
+import {
+    accountStorageKey,
     canUsePageKeyboard,
     compactShortcutQuery,
-    getHotkey,
-    modalSelector,
-    pageTargetSelector,
+    keybindStorageKey,
+    parseKeybinds,
 } from './keybinds';
+import { launchBookmarks } from './launchBookmarks';
+import { listenForPageKeys } from './pageKeyboard';
+import {
+    getQuickLaunchBookmarks,
+    migrateQuickLaunchSelection,
+} from './quickLaunch';
 
-interface StartupHotkey {
-    event: KeyboardEvent;
+interface SubmittedSearch {
     scope: string;
+    value: string;
     pressedAt: number;
+}
+
+interface PendingKey {
+    event: KeyboardEvent;
+    key: string;
+    pressedAt: number;
+    scope: string;
+}
+
+interface StartupResult {
+    pending?: PendingKey;
+    blocked?: { scope: string; bookmarks: BookmarkLinkData[] };
 }
 
 declare global {
     interface Window {
-        __homepageFinishStartupSearch?: () =>
-            | { scope: string; value: string; pressedAt: number }
-            | undefined;
-        __homepageStartupHotkey?: () => StartupHotkey | undefined;
+        __homepageFinishStartupSearch?: () => SubmittedSearch | undefined;
+        __homepageStartupHotkey?: () => StartupResult;
     }
 }
 
-// The static shell can receive input before the application has hydrated or resolved its account.
-// Retain at most one recent press, without opening tabs or trusting cached account data until the
-// application is ready.
-export const getStartupHotkeyScript = (hasAuth: boolean): string => `
-(function () {
-    if (location.pathname !== '/') return;
-    var pending;
-    var submitted;
-    var currentScope = function () {
-        return (${hasAuth} && localStorage.getItem(${JSON.stringify(activeBookmarkUserStorageKey)})) || 'guest';
-    };
-    var cancelSubmit = function () { submitted = undefined; };
-    var submitSearch = function (event) {
-        if (event.defaultPrevented || !event.target.matches?.('.search-form')) return;
-        event.preventDefault();
-        var input = event.target.querySelector('.search-input');
-        if (!input || document.activeElement !== input || location.pathname !== '/') return;
-        try {
-            submitted = { scope: currentScope(), value: input.value, pressedAt: Date.now() };
-        } catch {}
-    };
-    var clear = function () { pending = undefined; };
-    var pageOwnsKey = function (event) {
-        var page = ${JSON.stringify(pageTargetSelector)};
-        return !event.defaultPrevented && !event.repeat && !event.isComposing &&
-            !event.ctrlKey && !event.metaKey && !event.altKey && location.pathname === '/' &&
-            event.target instanceof HTMLElement && !event.target.isContentEditable &&
-            event.target.matches(page) && document.activeElement?.matches(page) &&
-            !document.querySelector(${JSON.stringify(modalSelector)});
-    };
-    // Search must receive focus before the next key, even if React has not hydrated.
-    var openSearch = function (event) {
-        if (!event.defaultPrevented && !event.isComposing && event.target.matches?.('.search-input')) {
-            if (event.key === 'Escape') {
-                event.preventDefault();
-                event.target.value = '';
-                event.target.blur();
-            } else if (event.key === 'Enter' && event.repeat) {
-                event.preventDefault();
-            }
-            return;
-        }
-        if (!pageOwnsKey(event)) return;
-        var slash = event.key === '/' || event.key === 'ㄥ' ||
-            ((event.key === 'Process' || event.key === 'Unidentified') && event.code === 'Slash');
-        if (!slash && (event.key !== ' ' || event.shiftKey)) return;
-        var input = document.querySelector('.search-input');
-        if (!input) return;
-        clear();
-        event.preventDefault();
-        input.focus({ preventScroll: true });
-        if (slash) input.value = '/';
-    };
-    var clickSearch = function (event) {
-        if (event.defaultPrevented || location.pathname !== '/') return;
-        var form = event.target.closest?.('.search-form');
-        form?.querySelector('.search-input')?.focus({ preventScroll: true });
-    };
-    addEventListener('keydown', openSearch);
-    addEventListener('click', clickSearch);
-    addEventListener('submit', submitSearch);
-    addEventListener('input', cancelSubmit);
-    addEventListener('focusout', cancelSubmit);
-    addEventListener('blur', cancelSubmit);
-    addEventListener('pagehide', cancelSubmit);
-    window.__homepageFinishStartupSearch = function () {
-        removeEventListener('keydown', openSearch);
-        removeEventListener('click', clickSearch);
-        removeEventListener('submit', submitSearch);
-        removeEventListener('input', cancelSubmit);
-        removeEventListener('focusout', cancelSubmit);
-        removeEventListener('blur', cancelSubmit);
-        removeEventListener('pagehide', cancelSubmit);
-        delete window.__homepageFinishStartupSearch;
-        return submitted;
-    };
-    var capture = function (event) {
-        if (event.repeat) return;
-        clear();
-        if (!pageOwnsKey(event) || event.shiftKey || matchMedia(${JSON.stringify(compactShortcutQuery)}).matches) return;
-        try {
-            pending = { event: event, scope: currentScope(), pressedAt: Date.now() };
-        } catch {}
-    };
-    addEventListener('keydown', capture);
-    addEventListener('pointerdown', clear, true);
-    addEventListener('focusin', clear);
-    addEventListener('blur', clear);
-    addEventListener('pagehide', clear);
-    window.__homepageStartupHotkey = function () {
-        removeEventListener('keydown', capture);
-        removeEventListener('pointerdown', clear, true);
-        removeEventListener('focusin', clear);
-        removeEventListener('blur', clear);
-        removeEventListener('pagehide', clear);
-        delete window.__homepageStartupHotkey;
-        return pending;
-    };
-})();
-`;
-
-export const takeStartupHotkey = (scope: string): string | undefined => {
-    const pending = globalThis.window.__homepageStartupHotkey?.();
+// Read only on a matching press, so an ordinary page load never parses a second bookmark tree.
+const cachedLaunch = (scope: string, key: string) => {
+    const guest = scope === 'guest';
+    const bindings = parseKeybinds(
+        localStorage.getItem(
+            guest ? keybindStorageKey : accountStorageKey(scope)
+        )
+    );
     if (
-        pending?.scope !== scope ||
-        Date.now() - pending.pressedAt > 5000 ||
-        !canUsePageKeyboard(pending.event) ||
-        globalThis.matchMedia(compactShortcutQuery).matches
+        !bindings.some(
+            (binding) =>
+                binding.key === key && binding.target === 'command:quick-launch'
+        )
     ) {
         return undefined;
     }
-    return getHotkey(pending.event);
+    const raw = localStorage.getItem(
+        guest ? guestBookmarkStorageKey : getUserBookmarkStorageKey(scope)
+    );
+    if (!raw) {
+        return undefined;
+    }
+    const data: unknown = JSON.parse(raw);
+    const categories =
+        data && typeof data === 'object' && 'categories' in data
+            ? data.categories
+            : data;
+    const tree = migrateQuickLaunchSelection(coerceBookmarkTree(categories));
+    if (!tree) {
+        return undefined;
+    }
+    const bookmarks = getQuickLaunchBookmarks(tree);
+    if (
+        bookmarks.length === 0 ||
+        bookmarks.some((item) => !/^https?:\/\//i.test(item.url))
+    ) {
+        return undefined;
+    }
+    const zone = localStorage.getItem(timeZoneStorageKey);
+    const timeZone = zone && zone !== 'local' ? zone : undefined;
+    if (timeZone) {
+        // An invalid stored zone should defer to normal preference recovery.
+        new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions();
+    }
+    return { bookmarks, timeZone };
+};
+
+const clickSearch = (event: MouseEvent) => {
+    if (
+        !event.defaultPrevented &&
+        globalThis.location.pathname === '/' &&
+        event.target instanceof Element
+    ) {
+        event.target
+            .closest('.search-form')
+            ?.querySelector<HTMLInputElement>('.search-input')
+            ?.focus({ preventScroll: true });
+    }
+};
+
+export const installStartupKeyboard = (hasAuth: boolean): void => {
+    if (globalThis.location.pathname !== '/') {
+        return;
+    }
+    const currentScope = () =>
+        hasAuth
+            ? (localStorage.getItem(activeBookmarkUserStorageKey) ?? 'guest')
+            : 'guest';
+    let submitted: SubmittedSearch | undefined;
+    let pending: PendingKey | undefined;
+    let blocked: StartupResult['blocked'];
+    let searchReady = false;
+    const clear = () => {
+        pending = undefined;
+    };
+    const cancelSubmit = () => {
+        submitted = undefined;
+    };
+    const submitSearch = (event: Event) => {
+        if (
+            event.defaultPrevented ||
+            !(event.target instanceof HTMLElement) ||
+            !event.target.matches('.search-form')
+        ) {
+            return;
+        }
+        event.preventDefault();
+        const input =
+            event.target.querySelector<HTMLInputElement>('.search-input');
+        if (
+            !input ||
+            document.activeElement !== input ||
+            globalThis.location.pathname !== '/'
+        ) {
+            return;
+        }
+        try {
+            submitted = {
+                scope: currentScope(),
+                value: input.value,
+                pressedAt: Date.now(),
+            };
+        } catch {
+            cancelSubmit();
+        }
+    };
+    const stop = listenForPageKeys({
+        beforeKey(event) {
+            if (!event.repeat) {
+                clear();
+            }
+            if (
+                searchReady ||
+                event.defaultPrevented ||
+                event.isComposing ||
+                !(event.target instanceof HTMLElement) ||
+                !event.target.matches('.search-input')
+            ) {
+                return;
+            }
+            if (event.repeat && event.key === 'Enter') {
+                event.preventDefault();
+            }
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                const input = event.target as HTMLInputElement;
+                input.value = '';
+                input.blur();
+            }
+        },
+        search(slash) {
+            if (searchReady) {
+                return false;
+            }
+            const input =
+                document.querySelector<HTMLInputElement>('.search-input');
+            if (!input) {
+                return false;
+            }
+            input.focus({ preventScroll: true });
+            if (slash) {
+                input.value = '/';
+            }
+            return true;
+        },
+        shortcut(key, event) {
+            let cached: ReturnType<typeof cachedLaunch>;
+            let scope: string;
+            try {
+                scope = currentScope();
+                pending = { event, key, scope, pressedAt: Date.now() };
+                cached = cachedLaunch(scope, key);
+                if (!cached || currentScope() !== scope) {
+                    return false;
+                }
+            } catch {
+                return false;
+            }
+            // Commit to the immediate path before opening anything. Only blocked links cross the
+            // handoff, never a second launch request.
+            clear();
+            const bookmarks = launchBookmarks(
+                cached.bookmarks,
+                scope,
+                cached.timeZone
+            );
+            blocked = bookmarks.length > 0 ? { scope, bookmarks } : undefined;
+            return true;
+        },
+    });
+    globalThis.addEventListener('click', clickSearch);
+    globalThis.addEventListener('submit', submitSearch);
+    globalThis.addEventListener('input', cancelSubmit);
+    globalThis.addEventListener('focusout', cancelSubmit);
+    globalThis.addEventListener('blur', cancelSubmit);
+    globalThis.addEventListener('pagehide', cancelSubmit);
+    globalThis.window.__homepageFinishStartupSearch = () => {
+        searchReady = true;
+        globalThis.removeEventListener('click', clickSearch);
+        globalThis.removeEventListener('submit', submitSearch);
+        globalThis.removeEventListener('input', cancelSubmit);
+        globalThis.removeEventListener('focusout', cancelSubmit);
+        globalThis.removeEventListener('blur', cancelSubmit);
+        globalThis.removeEventListener('pagehide', cancelSubmit);
+        delete globalThis.window.__homepageFinishStartupSearch;
+        return submitted;
+    };
+    globalThis.addEventListener('pointerdown', clear, true);
+    globalThis.addEventListener('focusin', clear);
+    globalThis.addEventListener('blur', clear);
+    globalThis.addEventListener('pagehide', clear);
+    globalThis.window.__homepageStartupHotkey = () => {
+        stop();
+        globalThis.removeEventListener('pointerdown', clear, true);
+        globalThis.removeEventListener('focusin', clear);
+        globalThis.removeEventListener('blur', clear);
+        globalThis.removeEventListener('pagehide', clear);
+        delete globalThis.window.__homepageStartupHotkey;
+        return { pending, blocked };
+    };
+};
+
+export const takeStartupHotkey = (
+    scope: string
+): { key?: string; blocked?: BookmarkLinkData[] } => {
+    const { pending, blocked } =
+        globalThis.window.__homepageStartupHotkey?.() ?? {};
+    const key =
+        pending?.scope === scope &&
+        Date.now() - pending.pressedAt <= 5000 &&
+        canUsePageKeyboard(pending.event) &&
+        !globalThis.matchMedia(compactShortcutQuery).matches
+            ? pending.key
+            : undefined;
+    return {
+        key,
+        blocked: blocked?.scope === scope ? blocked.bookmarks : undefined,
+    };
 };

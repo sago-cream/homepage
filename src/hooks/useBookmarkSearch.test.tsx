@@ -1,5 +1,4 @@
 /* eslint-disable no-await-in-loop -- Keyboard cases run sequentially against one mounted search field. */
-import { runInNewContext } from 'node:vm';
 import { act } from 'react';
 import type { ChangeEvent } from 'react';
 import { expect, test } from 'bun:test';
@@ -9,8 +8,13 @@ import { createRoot } from 'react-dom/client';
 
 import { AccountKeybindProvider } from '@/components/AccountKeybindProvider';
 import { keybindStorageKey } from '@/utils/keybinds';
-import { getStartupHotkeyScript } from '@/utils/startupHotkey';
+import { installStartupKeyboard } from '@/utils/startupHotkey';
 import { useBookmarkSearch } from './useBookmarkSearch';
+
+const installStartupHotkey = () => {
+    installStartupKeyboard(true);
+    globalThis.window.__homepageFinishStartupSearch?.();
+};
 
 test('search respects native controls and handles Zhuyin hotkeys, folder keybinds and slash commands', async () => {
     const browser = new Window({ url: 'https://example.com' });
@@ -41,10 +45,6 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
                 ? await accountResponse.promise
                 : await otherAccountResponse.promise,
         IS_REACT_ACT_ENVIRONMENT: true,
-    };
-    const installStartupHotkey = () => {
-        runInNewContext(getStartupHotkeyScript(true), bindings);
-        globalThis.window.__homepageFinishStartupSearch?.();
     };
     const originals = new Map(
         Object.keys(bindings).map((key) => [
@@ -437,6 +437,58 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         await press(focusedInput, { key: 'Escape' });
         await press(document.body, { key: 'r' });
         expect(opened.slice(14)).toEqual([feed.url]);
+
+        // A warm account can launch while auth is unresolved. The current storage marker, including
+        // changes from other tabs, selects both caches.
+        await showAccount(undefined, false);
+        installStartupHotkey();
+        const storage = browser.localStorage;
+        storage.setItem(
+            'homepage.bookmarks.user.b',
+            JSON.stringify({ categories: bookmarks })
+        );
+        storage.setItem(
+            'homepage.bookmarks.user.a',
+            JSON.stringify({
+                categories: [
+                    {
+                        category: 'A',
+                        children: [
+                            {
+                                ...nestedBookmark,
+                                feed: true,
+                                dailyResetTime: '00:00',
+                            },
+                        ],
+                    },
+                ],
+            })
+        );
+        await press(document.body, { key: 'f' });
+        await press(document.body, { key: 'r', repeat: true });
+        await press(document.body, { key: 'r', isComposing: true });
+        expect(opened).toHaveLength(15);
+        await press(document.body, { key: 'r' });
+        expect(opened.slice(15)).toEqual([feed.url]);
+        storage.setItem('homepage.bookmarks.active-user', 'a');
+        await press(document.body, { key: 'r' });
+        await press(document.body, { key: 'r' });
+        expect(opened.slice(16)).toEqual([nestedBookmark.url]);
+        expect(
+            storage.getItem('homepage.dailyLaunch.a.nested-link')
+        ).toBeTruthy();
+        storage.removeItem('homepage.bookmarks.active-user');
+        await press(document.body, { key: 'r' });
+        expect(opened).toHaveLength(17);
+        storage.setItem('homepage.bookmarks.active-user', 'b');
+        openSucceeds = false;
+        await press(document.body, { key: 'Process', code: 'KeyR' });
+        expect(opened.slice(17)).toEqual([feed.url]);
+        await showAccount('b');
+        expect(opened).toHaveLength(18);
+        expect(
+            search.blockedTabLaunch?.bookmarks.map((item) => item.url)
+        ).toEqual([feed.url]);
     } finally {
         await act(async () => {
             root.unmount();

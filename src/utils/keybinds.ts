@@ -38,6 +38,8 @@ export const getKeybindFolders = (
     collectKeybindFolders(getBookmarkRootNodes(bookmarkTree), []);
 
 export const keybindStorageKey = 'homepage.keybinds';
+export const accountStorageKey = (accountId: string): string =>
+    `${keybindStorageKey}.user.${accountId}`;
 export const keybindChangeEvent = 'homepage-keybinds-change';
 // Page shortcuts are opt-in. A new focusable widget owns its keyboard by default.
 export const pageTargetSelector =

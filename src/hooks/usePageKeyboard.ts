@@ -1,12 +1,8 @@
 import { useEffectEvent, useLayoutEffect } from 'react';
 
 import { useKeybinds } from '@/hooks/useKeybinds';
-import {
-    canUsePageKeyboard,
-    compactShortcutQuery,
-    getHotkey,
-} from '@/utils/keybinds';
-import { getKeyboardKey } from '@/utils/keyboard';
+import type { BookmarkLinkData } from '@/types/bookmarks';
+import { listenForPageKeys } from '@/utils/pageKeyboard';
 import { takeStartupHotkey } from '@/utils/startupHotkey';
 
 interface PageActions {
@@ -14,57 +10,50 @@ interface PageActions {
     bookmarksLoading: boolean;
     openSearch: (slash: boolean) => void;
     quickLaunch: () => void;
+    showBlockedLinks: (links: readonly BookmarkLinkData[]) => void;
     openTarget: (target: string) => boolean;
 }
 
-// Only this boundary sees raw global keyboard events. Local controls consume their own keys and
-// page actions receive only eligible, resolved shortcuts.
+// React takes over search at mount and shortcuts as soon as their data is ready.
 export const usePageKeyboard = ({
     scope,
     bookmarksLoading,
     openSearch,
     quickLaunch,
+    showBlockedLinks,
     openTarget,
 }: PageActions): void => {
     const { keybinds, isLoading } = useKeybinds();
     const ready = !bookmarksLoading && (!isLoading || keybinds.length > 0);
-    const dispatch = useEffectEvent((event: KeyboardEvent) => {
-        if (!canUsePageKeyboard(event)) {
-            return;
+    const search = useEffectEvent(openSearch);
+    const dispatch = useEffectEvent((key: string) => {
+        if (!ready) {
+            return false;
         }
-        const slash = getKeyboardKey(event) === '/';
-        if (slash || (event.key === ' ' && !event.shiftKey)) {
-            event.preventDefault();
-            openSearch(slash);
-            return;
-        }
-        if (!ready || globalThis.matchMedia(compactShortcutQuery).matches) {
-            return;
-        }
-        const key = getHotkey(event);
         const binding = keybinds.find((item) => item.key === key);
         if (!binding) {
-            return;
+            return false;
         }
         if (binding.target === 'command:quick-launch') {
-            event.preventDefault();
             quickLaunch();
-        } else if (openTarget(binding.target)) {
-            event.preventDefault();
+            return true;
         }
+        return openTarget(binding.target);
     });
-    useLayoutEffect(() => {
-        const handleKeyDown = (event: KeyboardEvent) => {
-            dispatch(event);
-        };
-        globalThis.addEventListener('keydown', handleKeyDown);
-        return () => {
-            globalThis.removeEventListener('keydown', handleKeyDown);
-        };
-    }, []);
+    useLayoutEffect(
+        () =>
+            listenForPageKeys({
+                search: (slash) => {
+                    search(slash);
+                    return true;
+                },
+                shortcut: (key) => dispatch(key),
+            }),
+        []
+    );
 
     const replay = useEffectEvent(() => {
-        const key = takeStartupHotkey(scope);
+        const { key, blocked } = takeStartupHotkey(scope);
         if (
             keybinds.some(
                 (binding) =>
@@ -73,6 +62,8 @@ export const usePageKeyboard = ({
             )
         ) {
             quickLaunch();
+        } else if (blocked) {
+            showBlockedLinks(blocked);
         }
     });
     useLayoutEffect(() => {

@@ -1,3 +1,8 @@
+export const guestBookmarkStorageKey = 'homepage.bookmarks';
+export const userBookmarkStorageKeyPrefix = 'homepage.bookmarks.user';
+export const getUserBookmarkStorageKey = (userId: string): string =>
+    `${userBookmarkStorageKeyPrefix}.${userId}`;
+export const timeZoneStorageKey = 'homepage.timeZone';
 export const activeBookmarkUserStorageKey = 'homepage.bookmarks.active-user';
 
 // Preferences and disposable caches must not depend on storage availability.
