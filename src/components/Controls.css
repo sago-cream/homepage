@@ -5376,6 +5376,12 @@ a.bookmark-workspace-tree-item {
     text-wrap: pretty;
 }
 
+/* In Chromium a contained scroller can consume Home/End before a text
+   field moves its caret. The modal root already locks page scrolling. */
+dialog :has(:is(input, textarea):focus) {
+    overscroll-behavior-y: auto;
+}
+
 /* Theme-aware scrollbars stay inside their panes and never chain to the homepage. */
 :is(
     .settings-page-sidebar,

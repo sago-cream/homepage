@@ -374,7 +374,6 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             return undefined;
         }
 
-        const previousOverflow = globalThis.document.body.style.overflow;
         const previouslyFocused = returnFocusRef.current;
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -391,12 +390,10 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
             }
         };
 
-        globalThis.document.body.style.overflow = 'hidden';
         globalThis.document.addEventListener('keydown', onKeyDown);
         settingsTitleRef.current?.focus({ preventScroll: true });
 
         return () => {
-            globalThis.document.body.style.overflow = previousOverflow;
             globalThis.document.removeEventListener('keydown', onKeyDown);
 
             if (
