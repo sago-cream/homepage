@@ -25,6 +25,7 @@ import {
     userBookmarkStorageKeyPrefix,
     writeStorageValue,
 } from '@/utils/browserStorage';
+import { loadAccount } from '@/utils/loadAccount';
 import { migrateQuickLaunchSelection } from '@/utils/quickLaunch';
 
 const bookmarkApiPath = '/api/bookmarks';
@@ -777,7 +778,11 @@ export const useBookmarks = (
                     return;
                 }
 
-                const response = await fetch(bookmarkApiPath, { headers });
+                const response = await loadAccount(
+                    remoteUserId,
+                    'bookmarks',
+                    headers
+                );
                 const payload = await readBookmarkResponse(response);
 
                 if (

@@ -260,6 +260,7 @@ export const useTaiwanLocation = ({
     hasInitialLocationCookie,
     initialLocationId,
 }: UseTaiwanLocationOptions = {}): {
+    locationReady: boolean;
     selectedLocation: EnvironmentLocation;
     geolocationPermission: GeolocationPermissionState;
     isGeolocationAvailable: boolean;
@@ -271,6 +272,7 @@ export const useTaiwanLocation = ({
     selectLocationId: (locationId: string) => void;
     syncCurrentLocation: () => void;
 } => {
+    const [locationReady, setLocationReady] = useState(false);
     const [selectedLocation, setSelectedLocation] = useState(() =>
         getEnvironmentLocation(initialLocationId)
     );
@@ -300,6 +302,7 @@ export const useTaiwanLocation = ({
     }, []);
 
     useEffect(() => {
+        setLocationReady(true);
         const initialLocation = getEnvironmentLocation(initialLocationId);
         const storedLocation = getStoredLocation();
         if (
@@ -395,6 +398,7 @@ export const useTaiwanLocation = ({
     }, []);
 
     return {
+        locationReady,
         selectedLocation,
         geolocationPermission,
         isGeolocationAvailable:

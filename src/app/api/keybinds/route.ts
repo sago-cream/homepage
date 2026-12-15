@@ -1,5 +1,6 @@
 import { ApiError, createApiErrorResponse } from '@/server/apiError';
 import { requireAuthenticatedRequest } from '@/server/auth';
+import { getUserKeybinds } from '@/server/keybindStore';
 import type { Json } from '@/types/database';
 import { validateKeybindPayload } from '@/utils/keybinds';
 
@@ -17,18 +18,7 @@ async function authenticate(request: Request) {
 export const GET = async (request: Request): Promise<Response> => {
     try {
         const { client, userId } = await authenticate(request);
-        const { data, error } = await client
-            .from('user_keybinds')
-            .select('keybinds')
-            .eq('user_id', userId)
-            .maybeSingle();
-        if (error) {
-            throw new ApiError('Keybinds could not be loaded.', 502);
-        }
-        const keybinds = validateKeybindPayload(data?.keybinds ?? []);
-        if (!keybinds) {
-            throw new ApiError('Keybind data is invalid.', 502);
-        }
+        const keybinds = await getUserKeybinds({ client, userId });
         return Response.json({ keybinds }, { headers });
     } catch (error) {
         return createApiErrorResponse(error);

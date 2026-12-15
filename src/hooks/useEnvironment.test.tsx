@@ -308,3 +308,10 @@ test('international location retains rounded coordinates and uses coordinate-bas
     expect(requests).toContain('/api/weather?lat=35.68&lon=139.65');
     expect(requests).toContain('/api/aqi?lat=35.68&lon=139.65');
 });
+
+test('only requests the stored location on startup', async () => {
+    browser.localStorage.setItem('homepage_location_id', otherLocation.id);
+    await render();
+    expect(consumers[0].location.selectedLocation.id).toBe(otherLocation.id);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+});
