@@ -87,6 +87,7 @@ export const useWeatherWithInitialData = ({
     syncCurrentLocation: () => void;
 } => {
     const {
+        locationReady,
         selectedLocation,
         geolocationPermission,
         isGeolocationAvailable,
@@ -129,6 +130,9 @@ export const useWeatherWithInitialData = ({
     );
 
     useEffect(() => {
+        if (!locationReady) {
+            return undefined;
+        }
         const initialCache = initialCachedWeatherRef.current;
         initialCachedWeatherRef.current = undefined;
         const cached = getCachedWeather(selectedLocation.id);
@@ -170,7 +174,7 @@ export const useWeatherWithInitialData = ({
         return () => {
             isCurrent = false;
         };
-    }, [selectedLocation, updateCache]);
+    }, [locationReady, selectedLocation, updateCache]);
 
     return {
         weather,

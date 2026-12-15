@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { useHomepageAuth } from '@/auth/AuthProvider';
+import { loadAccount } from '@/utils/loadAccount';
 import { getCssUrlValue } from '@/utils/wallpaperStyle';
 import type {
     WallpaperAsset,
@@ -298,14 +299,14 @@ const useWallpaperController = (): WallpaperControls => {
 
         const loadWallpaper = async () => {
             try {
-                const response = await fetch(wallpaperApiPath, {
-                    cache: 'no-store',
-                    headers: await getLoadAuthHeaders(),
-                    signal: AbortSignal.any([
-                        controller.signal,
-                        AbortSignal.timeout(30_000),
-                    ]),
-                });
+                const response = await loadAccount(
+                    userId,
+                    'wallpaper',
+                    await getLoadAuthHeaders()
+                );
+                if (controller.signal.aborted) {
+                    return;
+                }
                 const payload = await readWallpaperResponse(response);
 
                 if (revision.current !== currentRevision) {

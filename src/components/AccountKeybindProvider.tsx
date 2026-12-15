@@ -12,6 +12,7 @@ import type { KeybindControls } from '@/hooks/useKeybinds';
 import { readStorageValue, writeStorageValue } from '@/utils/browserStorage';
 import { accountStorageKey, validateKeybindPayload } from '@/utils/keybinds';
 import type { Keybind } from '@/utils/keybinds';
+import { loadAccount } from '@/utils/loadAccount';
 
 const pendingControls: KeybindControls = {
     keybinds: [],
@@ -134,10 +135,7 @@ function SignedInKeybinds({
         const load = async () => {
             try {
                 const data = await readAccountKeybinds(
-                    await fetch(endpoint, {
-                        signal: controller.signal,
-                        cache: 'no-store',
-                    })
+                    await loadAccount(accountId, 'keybinds')
                 );
                 if (!controller.signal.aborted) {
                     writeStorageValue(storageKey, JSON.stringify(data));
@@ -177,7 +175,7 @@ function SignedInKeybinds({
             controller.abort();
             controllerRef.current = undefined;
         };
-    }, [cached, endpoint, loadAttempt, persist, storageKey]);
+    }, [accountId, cached, loadAttempt, persist, storageKey]);
 
     const saveKeybinds = useCallback(
         (next: readonly Keybind[]): boolean => {

@@ -78,7 +78,7 @@ export const useAqiWithInitialData = ({
     isLoading: boolean;
     refreshAqi: () => void;
 } => {
-    const { selectedLocation } = useTaiwanLocation({
+    const { locationReady, selectedLocation } = useTaiwanLocation({
         hasInitialLocationCookie,
         initialLocationId,
     });
@@ -143,6 +143,9 @@ export const useAqiWithInitialData = ({
     }, [fetchAqi]);
 
     useEffect(() => {
+        if (!locationReady) {
+            return undefined;
+        }
         const initialCache = initialCachedAqiRef.current;
         initialCachedAqiRef.current = undefined;
         const cached = getCachedAqi(selectedLocation.id);
@@ -175,7 +178,7 @@ export const useAqiWithInitialData = ({
 
         fetchAqi().catch(console.error);
         return undefined;
-    }, [fetchAqi, selectedLocation.id]);
+    }, [locationReady, fetchAqi, selectedLocation.id]);
 
     return {
         aqi,
