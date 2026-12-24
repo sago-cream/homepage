@@ -157,7 +157,7 @@ const getTrackingSnapshot = () => trackingState;
 const getServerTrackingSnapshot = () => initialTrackingState;
 const unsupportedGeolocationPermission = 'unsupported';
 
-export type GeolocationPermissionState =
+type GeolocationPermissionState =
     | PermissionState
     | 'pending'
     | typeof unsupportedGeolocationPermission;
