@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'homepage-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v6`;
+const CACHE_NAME = `${CACHE_PREFIX}v7`;
 const SHELL_PATH = '/';
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const IS_LOCALHOST = LOCAL_HOSTNAMES.has(self.location.hostname);

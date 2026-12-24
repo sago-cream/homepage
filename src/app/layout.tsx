@@ -69,9 +69,9 @@ const themeInitScript = `
         var root = document.documentElement;
         var secureAttribute =
             location.protocol === 'https:' ? '; Secure' : '';
+        var cookies = document.cookie.split('; ');
         var readCookie = function (key) {
-            return document.cookie
-                .split('; ')
+            return cookies
                 .reduce(function (value, cookie) {
                     var separatorIndex = cookie.indexOf('=');
                     var cookieKey =

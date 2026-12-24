@@ -304,10 +304,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         setThemeMode(initialThemeMode);
         setSelectedThemeColor(initialThemeColor);
         setHasHydratedThemePreferences(true);
-    }, [
-        defaultInitialAppPreferences.themeColor,
-        defaultInitialAppPreferences.themeMode,
-    ]);
+    }, []);
 
     const finishSettingsNavigation = useCallback(() => {
         const targetPath =
