@@ -4,7 +4,7 @@ import type {
     BookmarkNodeData,
 } from '@/types/bookmarks';
 
-export const legacyQuickLaunchTitles = [
+const legacyQuickLaunchTitles = [
     'Instagram',
     'Twitter',
     'Facebook',

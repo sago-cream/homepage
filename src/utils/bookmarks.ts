@@ -438,7 +438,7 @@ export const coerceBookmarkTrash = (
     });
 };
 
-export interface BookmarkLinkLocation {
+interface BookmarkLinkLocation {
     bookmark: BookmarkLinkData;
     categoryIndex: number;
     categoryTitle: string;

@@ -6,7 +6,7 @@ import type {
     ThemeMode,
 } from '@/constants/theme';
 
-export interface InitialClientPreferences {
+interface InitialClientPreferences {
     animationMode: AnimationMode;
     locale: AppLocale;
     themeColor: ThemeColor;

@@ -31,7 +31,7 @@ export const isAnimationMode = (
 ): value is AnimationMode =>
     value === normalAnimationMode || value === skipAnimationMode;
 
-export const isResolvedTheme = (
+const isResolvedTheme = (
     value: string | null | undefined
 ): value is ResolvedTheme => value === 'light' || value === 'dark';
 

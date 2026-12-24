@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import type { BookmarkCategoryData, BookmarkNodeData } from '@/types/bookmarks';
-import { moveBookmarkTreeNode, moveBookmarkTreeNodes } from './bookmarkMove';
+import { moveBookmarkTreeNodes } from './bookmarkMove';
 import { bookmarkRootCategoryId, getBookmarkRootNodes } from './bookmarks';
 
 const link = (id: string): BookmarkNodeData => ({
@@ -128,13 +128,13 @@ const ids = (nodes: readonly BookmarkNodeData[]) =>
 
 describe('bookmark drag moves', () => {
     test('reorders siblings in both directions', () => {
-        const down = moveBookmarkTreeNode(tree, a, 'one', a, 2)!;
+        const down = moveBookmarkTreeNodes(tree, a, ['one'], a, 2)!;
         assert.deepEqual(ids(down[1].children), ['two', 'one', 'nested']);
-        const up = moveBookmarkTreeNode(down, a, 'one', a, 0)!;
+        const up = moveBookmarkTreeNodes(down, a, ['one'], a, 0)!;
         assert.deepEqual(ids(up[1].children), ['one', 'two', 'nested']);
     });
     test('moves a root bookmark into an empty category', () => {
-        const result = moveBookmarkTreeNode(tree, root, 'root', b)!;
+        const result = moveBookmarkTreeNodes(tree, root, ['root'], b)!;
         assert.deepEqual(
             ids(result.find((category) => category.id === 'b')!.children),
             ['root']
@@ -145,19 +145,19 @@ describe('bookmark drag moves', () => {
         );
     });
     test('moves bookmarks across folders and back to their parent', () => {
-        const result = moveBookmarkTreeNode(tree, a, 'one', nested)!;
-        const back = moveBookmarkTreeNode(result, nested, 'one', a, 0)!;
+        const result = moveBookmarkTreeNodes(tree, a, ['one'], nested)!;
+        const back = moveBookmarkTreeNodes(result, nested, ['one'], a, 0)!;
         assert.deepEqual(ids(back[1].children), ['one', 'two', 'nested']);
     });
     test('promotes nested folders to the root without losing their children', () => {
-        const result = moveBookmarkTreeNode(tree, a, 'nested', root)!;
+        const result = moveBookmarkTreeNodes(tree, a, ['nested'], root)!;
         assert.deepEqual(
             ids(result.find((category) => category.id === 'nested')!.children),
             ['three']
         );
     });
     test('nests a top-level folder inside another category', () => {
-        const result = moveBookmarkTreeNode(tree, root, 'a', b)!;
+        const result = moveBookmarkTreeNodes(tree, root, ['a'], b)!;
         assert.deepEqual(
             ids(result.find((category) => category.id === 'b')!.children),
             ['a']
@@ -168,26 +168,29 @@ describe('bookmark drag moves', () => {
         );
     });
     test('reorders root folders', () => {
-        const result = moveBookmarkTreeNode(tree, root, 'b', root, 1)!;
+        const result = moveBookmarkTreeNodes(tree, root, ['b'], root, 1)!;
         assert.deepEqual(ids(getBookmarkRootNodes(result)), ['root', 'b', 'a']);
     });
     test('rejects self and descendant moves, missing nodes, and invalid destinations', () => {
-        assert.equal(moveBookmarkTreeNode(tree, root, 'a', a), undefined);
-        assert.equal(moveBookmarkTreeNode(tree, root, 'a', nested), undefined);
+        assert.equal(moveBookmarkTreeNodes(tree, root, ['a'], a), undefined);
         assert.equal(
-            moveBookmarkTreeNode(tree, a, 'nested', nested),
+            moveBookmarkTreeNodes(tree, root, ['a'], nested),
             undefined
         );
-        assert.equal(moveBookmarkTreeNode(tree, a, 'missing', b), undefined);
         assert.equal(
-            moveBookmarkTreeNode(tree, a, 'one', { categoryIndex: 50 }),
+            moveBookmarkTreeNodes(tree, a, ['nested'], nested),
             undefined
         );
-        assert.equal(moveBookmarkTreeNode(tree, a, 'one', a), undefined);
+        assert.equal(moveBookmarkTreeNodes(tree, a, ['missing'], b), undefined);
+        assert.equal(
+            moveBookmarkTreeNodes(tree, a, ['one'], { categoryIndex: 50 }),
+            undefined
+        );
+        assert.equal(moveBookmarkTreeNodes(tree, a, ['one'], a), undefined);
     });
     test('does not mutate the source tree', () => {
         const before = JSON.stringify(tree);
-        moveBookmarkTreeNode(tree, a, 'nested', b);
+        moveBookmarkTreeNodes(tree, a, ['nested'], b);
         assert.equal(JSON.stringify(tree), before);
     });
 });

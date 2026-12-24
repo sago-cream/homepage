@@ -66,7 +66,6 @@ export interface BookmarkLocationInput {
 }
 
 export interface BookmarkControls {
-    addBookmark: (categoryIndex: number, bookmark: BookmarkInput) => boolean;
     addBookmarksToLocation: (
         location: BookmarkLocationInput,
         bookmarks: readonly BookmarkInput[]
@@ -105,12 +104,6 @@ export interface BookmarkControls {
     restoreTrashItem: (trashItemId: string) => boolean;
     saveState: BookmarkSaveState;
     status?: BookmarkStatus;
-    updateBookmark: (
-        categoryIndex: number,
-        bookmarkId: string,
-        bookmark: BookmarkInput,
-        nextCategoryIndex?: number
-    ) => boolean;
     updateBookmarkInLocation: (
         location: BookmarkLocationInput,
         bookmarkId: string,
@@ -121,7 +114,6 @@ export interface BookmarkControls {
         categoryIndex: number,
         category: BookmarkCategoryInput
     ) => boolean;
-    updateCategoryIcon: (categoryIndex: number, icon: string) => void;
     updateFolder: (
         location: BookmarkLocationInput,
         folder: BookmarkFolderInput
@@ -1234,17 +1226,6 @@ export const useBookmarks = (
         [bookmarkTree, updateBookmarkLocation]
     );
 
-    const addBookmark = useCallback(
-        (categoryIndex: number, bookmarkInput: BookmarkInput) =>
-            addBookmarkToLocation(
-                {
-                    categoryIndex,
-                },
-                bookmarkInput
-            ),
-        [addBookmarkToLocation]
-    );
-
     const updateBookmarkInLocation = useCallback(
         (
             location: BookmarkLocationInput,
@@ -1377,26 +1358,6 @@ export const useBookmarks = (
         [bookmarkTree, commitBookmarkTree, updateBookmarkLocation]
     );
 
-    const updateBookmark = useCallback(
-        (
-            categoryIndex: number,
-            bookmarkId: string,
-            bookmarkInput: BookmarkInput,
-            nextCategoryIndex = categoryIndex
-        ) =>
-            updateBookmarkInLocation(
-                {
-                    categoryIndex,
-                },
-                bookmarkId,
-                bookmarkInput,
-                {
-                    categoryIndex: nextCategoryIndex,
-                }
-            ),
-        [updateBookmarkInLocation]
-    );
-
     const deleteBookmark = useCallback(
         (categoryIndex: number, bookmarkId: string) => {
             const categoryData = bookmarkTree.at(categoryIndex);
@@ -1436,28 +1397,6 @@ export const useBookmarks = (
             return didCommit ? trashItemId : false;
         },
         [bookmarkTrash, bookmarkTree, commitBookmarkTree]
-    );
-
-    const updateCategoryIcon = useCallback(
-        (categoryIndex: number, icon: string) => {
-            if (
-                categoryIndex < 0 ||
-                categoryIndex >= bookmarkTree.length ||
-                bookmarkTree[categoryIndex]?.icon === icon
-            ) {
-                return;
-            }
-
-            const nextBookmarkTree = bookmarkTree.map(
-                (categoryData, currentIndex) =>
-                    currentIndex === categoryIndex
-                        ? { ...categoryData, icon }
-                        : categoryData
-            );
-
-            commitBookmarkTree(nextBookmarkTree);
-        },
-        [bookmarkTree, commitBookmarkTree]
     );
 
     const replaceBookmarkTree = useCallback(
@@ -1526,7 +1465,6 @@ export const useBookmarks = (
     );
 
     return {
-        addBookmark,
         addBookmarksToLocation,
         addBookmarkToLocation,
         addCategory,
@@ -1546,10 +1484,8 @@ export const useBookmarks = (
         restoreTrashItem,
         saveState,
         status,
-        updateBookmark,
         updateBookmarkInLocation,
         updateCategory,
-        updateCategoryIcon,
         updateFolder,
     };
 };

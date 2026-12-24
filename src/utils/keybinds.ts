@@ -42,9 +42,9 @@ export const accountStorageKey = (accountId: string): string =>
     `${keybindStorageKey}.user.${accountId}`;
 export const keybindChangeEvent = 'homepage-keybinds-change';
 // Page shortcuts are opt-in. A new focusable widget owns its keyboard by default.
-export const pageTargetSelector =
+const pageTargetSelector =
     'body:not([contenteditable]), html:not([contenteditable])';
-export const modalSelector = 'dialog[open], [aria-modal="true"]';
+const modalSelector = 'dialog[open], [aria-modal="true"]';
 export const compactShortcutQuery = '(width < 48rem)';
 
 export const canUsePageKeyboard = (event: KeyboardEvent): boolean =>
@@ -134,7 +134,7 @@ export const getHotkey = (event: KeyboardEvent): string | undefined => {
     return key === '' ? undefined : key;
 };
 
-export const maxKeybindCount = 200;
+const maxKeybindCount = 200;
 
 export const validateKeybindPayload = (
     value: unknown

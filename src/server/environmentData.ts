@@ -1,6 +1,5 @@
 import 'server-only';
 
-import type { TaiwanLocation } from '@/constants/taiwanLocations';
 import { selectCwaWeather } from '@/server/cwaWeather';
 import { fetchGlobalWeather } from '@/server/globalEnvironment';
 import type { AqiData, WeatherData } from '@/types/environment';
@@ -163,11 +162,6 @@ export const fetchWeatherByCoordinates = async (
         throw error;
     }
 };
-
-export const fetchWeatherData = async (
-    location: TaiwanLocation
-): Promise<WeatherData | undefined> =>
-    await fetchWeatherByCoordinates(location.lat, location.lon);
 
 export const fetchAqiData = async (
     siteName: string

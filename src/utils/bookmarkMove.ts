@@ -167,18 +167,3 @@ export const moveBookmarkTreeNodes = (
         ? undefined
         : replaceBookmarkRootNodes(bookmarkTree, moved);
 };
-
-export const moveBookmarkTreeNode = (
-    bookmarkTree: readonly BookmarkCategoryData[],
-    source: BookmarkLocationInput,
-    nodeId: string,
-    destination: BookmarkLocationInput,
-    destinationIndex?: number
-): BookmarkCategoryData[] | undefined =>
-    moveBookmarkTreeNodes(
-        bookmarkTree,
-        source,
-        [nodeId],
-        destination,
-        destinationIndex
-    );

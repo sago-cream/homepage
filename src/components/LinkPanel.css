@@ -276,30 +276,6 @@
         width: min(100%, 22rem);
     }
 
-    .mobile-bookmark-category {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-    }
-
-    .mobile-bookmark-category-title {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        color: var(--clr-secondary);
-        font: var(--fontBoldMd);
-
-        .icon {
-            --icon-size: var(--icon-control);
-        }
-    }
-
-    .mobile-bookmark-links {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.5rem;
-    }
-
     .mobile-bookmark-link {
         width: 100%;
         min-height: 3rem;
