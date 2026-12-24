@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { useTaiwanLocation } from '@/hooks/useTaiwanLocation';
+import type { useTaiwanLocation } from '@/hooks/useTaiwanLocation';
 import type { AqiData } from '@/types/environment';
 import { writeStorageValue } from '@/utils/browserStorage';
 import { isAqiData, readEnvironmentCache } from '@/utils/environmentCache';
@@ -9,12 +9,6 @@ import { isGlobalLocation } from '@/utils/environmentLocation';
 import type { EnvironmentLocation } from '@/utils/environmentLocation';
 
 type CachedAqi = EnvironmentCache<AqiData>;
-
-interface UseAqiOptions {
-    hasInitialLocationCookie?: boolean;
-    initialAqi?: AqiData;
-    initialLocationId?: string;
-}
 
 const AQI_CACHE_KEY_PREFIX = 'aqi_cache';
 const BASE_API_URL = '/api/aqi';
@@ -69,31 +63,14 @@ async function requestAqi(
     return await request;
 }
 
-export const useAqiWithInitialData = ({
-    hasInitialLocationCookie,
-    initialAqi,
-    initialLocationId,
-}: UseAqiOptions): {
+export const useAqi = (
+    location: ReturnType<typeof useTaiwanLocation>
+): {
     aqi: AqiData | undefined;
     isLoading: boolean;
-    refreshAqi: () => void;
 } => {
-    const { locationReady, selectedLocation } = useTaiwanLocation({
-        hasInitialLocationCookie,
-        initialLocationId,
-    });
-    const initialCachedAqiRef = useRef<CachedAqi | undefined>(
-        initialAqi === undefined
-            ? undefined
-            : {
-                  data: initialAqi,
-                  locationId: selectedLocation.id,
-                  timestamp: Date.now(),
-              }
-    );
-    const [aqi, setAqi] = useState<AqiData | undefined>(
-        () => initialCachedAqiRef.current?.data
-    );
+    const { locationReady, selectedLocation } = location;
+    const [aqi, setAqi] = useState<AqiData | undefined>();
     const [isLoading, setIsLoading] = useState(false);
 
     const requestVersionRef = useRef(0);
@@ -138,30 +115,14 @@ export const useAqiWithInitialData = ({
         [selectedLocation.id]
     );
 
-    const refreshAqi = useCallback(() => {
-        fetchAqi().catch(console.error);
-    }, [fetchAqi]);
-
     useEffect(() => {
         if (!locationReady) {
             return undefined;
         }
-        const initialCache = initialCachedAqiRef.current;
-        initialCachedAqiRef.current = undefined;
         const cached = getCachedAqi(selectedLocation.id);
 
         if (cached !== undefined) {
             setAqi(cached);
-            setIsLoading(false);
-            return undefined;
-        }
-
-        if (initialCache?.locationId === selectedLocation.id) {
-            writeStorageValue(
-                getAqiCacheKey(selectedLocation.id),
-                JSON.stringify(initialCache)
-            );
-            setAqi(initialCache.data);
             setIsLoading(false);
             return undefined;
         }
@@ -183,6 +144,5 @@ export const useAqiWithInitialData = ({
     return {
         aqi,
         isLoading,
-        refreshAqi,
     };
 };

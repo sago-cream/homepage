@@ -1,30 +1,21 @@
 'use client';
 
 import { Main } from '@/components/Main';
+import { LocationContext, useTaiwanLocation } from '@/hooks/useTaiwanLocation';
 import { WallpaperProvider } from '@/hooks/useWallpaper';
-import type { AqiData, WeatherData } from '@/types/environment';
-import type { InitialAppPreferences } from '@/types/preferences';
 
 interface HomePageClientProps {
-    initialAqi: AqiData | undefined;
-    initialPreferences: InitialAppPreferences;
-    initialWeather: WeatherData | undefined;
     isSupabaseEnabled: boolean;
 }
 
 export const HomePageClient: React.FC<HomePageClientProps> = ({
-    initialAqi,
-    initialPreferences,
-    initialWeather,
     isSupabaseEnabled,
 }) => {
+    const location = useTaiwanLocation();
     const content = (
-        <Main
-            initialAqi={initialAqi}
-            initialPreferences={initialPreferences}
-            initialWeather={initialWeather}
-            isSupabaseEnabled={isSupabaseEnabled}
-        />
+        <LocationContext.Provider value={location}>
+            <Main isSupabaseEnabled={isSupabaseEnabled} />
+        </LocationContext.Provider>
     );
 
     return isSupabaseEnabled ? (

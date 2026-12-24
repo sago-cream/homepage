@@ -10,7 +10,6 @@ export type TaiwanLocation = {
 };
 
 const defaultLocationId = 'taipei-city';
-export const taiwanLocationCookieName = 'homepage_location_id';
 
 export const taiwanLocations = [
     {

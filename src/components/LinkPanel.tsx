@@ -7,7 +7,6 @@ import { useHydrated } from '@/hooks/useHydrated';
 import { useLinkNavigation } from '@/hooks/useLinkNavigation';
 import { useLocale } from '@/hooks/useLocale';
 import { MenuAimDebugContext } from '@/hooks/useMenuAim';
-import type { InitialAppPreferences } from '@/types/preferences';
 import { decorateBookmarkTree } from '@/utils/bookmarkPresentation';
 import { isBrowser } from '@/utils/browserEnv';
 import { runThemeTransition } from '@/utils/themeTransition';
@@ -25,7 +24,6 @@ interface LinkPanelProps {
     highlightedLink?: string;
     highlightedFolderPath?: string[];
     highlightedCategory?: number;
-    initialPreferences: InitialAppPreferences;
     onClearSearch: () => void;
     onToggleLockedOpen: () => void;
 }
@@ -46,7 +44,6 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
     highlightedLink,
     highlightedFolderPath,
     highlightedCategory,
-    initialPreferences,
     onClearSearch,
     onToggleLockedOpen,
 }) => {
@@ -58,7 +55,7 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
         endMouseNav,
         resetMouseNav,
     } = useLinkNavigation(isSearchNav, highlightedCategory);
-    const { t } = useLocale(initialPreferences.locale);
+    const { t } = useLocale();
     useEffect(() => {
         if (!isMouseNav) {
             return undefined;
@@ -279,7 +276,6 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                     <UserFloatingBar
                         className='mobile-user-floating-bar'
                         closeMenusSignal={mouseLeaveCloseSignal}
-                        initialPreferences={initialPreferences}
                         isSupabaseEnabled={isSupabaseEnabled}
                         showSettingsInMenu
                     />
@@ -402,7 +398,6 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                             <UserFloatingBar
                                 className='desktop-user-floating-bar'
                                 closeMenusSignal={mouseLeaveCloseSignal}
-                                initialPreferences={initialPreferences}
                                 isSupabaseEnabled={isSupabaseEnabled}
                             />
                         </div>

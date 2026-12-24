@@ -13,11 +13,10 @@ import {
 import { aqiRankLabels, getAqiRank } from '@/constants/aqi';
 import { getDateLocale } from '@/constants/i18n';
 import { getLocationLabel } from '@/constants/taiwanLocations';
-import { useAqiWithInitialData } from '@/hooks/useAqi';
+import { useAqi } from '@/hooks/useAqi';
 import { useLocale } from '@/hooks/useLocale';
-import { useWeatherWithInitialData } from '@/hooks/useWeather';
-import type { AqiData, WeatherData } from '@/types/environment';
-import type { InitialAppPreferences } from '@/types/preferences';
+import { useLocationState } from '@/hooks/useTaiwanLocation';
+import { useWeather } from '@/hooks/useWeather';
 
 const weatherIcons = {
     Thunderstorm: <CloudLightning />,
@@ -32,37 +31,21 @@ const locationGrantFeedbackDuration = 1600;
 interface WeatherProps {
     date: Date;
     timeZone?: string;
-    initialAqi: AqiData | undefined;
-    initialPreferences: InitialAppPreferences;
-    initialWeather: WeatherData | undefined;
 }
 
-export const Weather: React.FC<WeatherProps> = ({
-    date,
-    timeZone,
-    initialAqi,
-    initialPreferences,
-    initialWeather,
-}) => {
+export const Weather: React.FC<WeatherProps> = ({ date, timeZone }) => {
+    const location = useLocationState();
     const {
-        weather,
         geolocationPermission,
         isGeolocationAvailable,
         isSyncingLocation,
         lastLocationSyncSucceededAt,
         selectedLocation,
         syncCurrentLocation,
-    } = useWeatherWithInitialData({
-        hasInitialLocationCookie: initialPreferences.hasLocationCookie,
-        initialLocationId: initialPreferences.locationId,
-        initialWeather,
-    });
-    const { aqi } = useAqiWithInitialData({
-        hasInitialLocationCookie: initialPreferences.hasLocationCookie,
-        initialAqi,
-        initialLocationId: initialPreferences.locationId,
-    });
-    const { locale, t } = useLocale(initialPreferences.locale);
+    } = location;
+    const { weather } = useWeather(location);
+    const { aqi } = useAqi(location);
+    const { locale, t } = useLocale();
     const [showLocationGranted, setShowLocationGranted] = useState(false);
     const locationSyncRequestRef = useRef<
         { previousSuccessAt: number | undefined } | undefined

@@ -8,8 +8,6 @@ import { useBookmarkSearch } from '@/hooks/useBookmarkSearch';
 import { useHideLinks } from '@/hooks/useHideLinks';
 import { useLocale } from '@/hooks/useLocale';
 import { useTime } from '@/hooks/useTime';
-import type { AqiData, WeatherData } from '@/types/environment';
-import type { InitialAppPreferences } from '@/types/preferences';
 import { timeZoneStorageKey } from '@/utils/browserStorage';
 import { AccountKeybindProvider } from './AccountKeybindProvider';
 import { LinkPanel } from './LinkPanel';
@@ -56,9 +54,6 @@ const timeBootstrapScript = `
 `;
 
 interface CoverProps {
-    initialAqi: AqiData | undefined;
-    initialPreferences: InitialAppPreferences;
-    initialWeather: WeatherData | undefined;
     isSupabaseEnabled: boolean;
 }
 
@@ -70,9 +65,6 @@ interface CoverContentProps extends CoverProps {
 const CoverContent: React.FC<CoverContentProps> = ({
     bookmarkControls,
     accountId,
-    initialAqi,
-    initialPreferences,
-    initialWeather,
     isSupabaseEnabled,
 }) => {
     const { time, date, timeZone } = useTime();
@@ -116,13 +108,7 @@ const CoverContent: React.FC<CoverContentProps> = ({
                 <div className='title-container'>
                     <div className='weather-slot'>
                         <Suspense fallback={undefined}>
-                            <Weather
-                                initialAqi={initialAqi}
-                                initialPreferences={initialPreferences}
-                                initialWeather={initialWeather}
-                                date={date}
-                                timeZone={timeZone}
-                            />
+                            <Weather date={date} timeZone={timeZone} />
                         </Suspense>
                     </div>
                     <span className='title' suppressHydrationWarning>
@@ -233,7 +219,6 @@ const CoverContent: React.FC<CoverContentProps> = ({
             <Suspense key={accountId ?? 'guest'} fallback={undefined}>
                 <RoutedSettings
                     bookmarkControls={bookmarkControls}
-                    initialPreferences={initialPreferences}
                     isSupabaseEnabled={isSupabaseEnabled}
                 />
             </Suspense>
@@ -242,7 +227,6 @@ const CoverContent: React.FC<CoverContentProps> = ({
                     key={accountId ?? 'guest'}
                     bookmarkControls={bookmarkControls}
                     hidden={hideLinks}
-                    initialPreferences={initialPreferences}
                     isSupabaseEnabled={isSupabaseEnabled}
                     isLockedOpen={isLinkPanelLocked}
                     isSearchNav={inputFocused}

@@ -18,7 +18,6 @@ import {
     Moon,
     Palette,
     Search,
-    Settings,
     SlidersHorizontal,
     Sun,
     Trash2,
@@ -28,6 +27,7 @@ import {
 import { usePathname, useSearchParams } from 'next/navigation';
 import { createPortal } from 'react-dom';
 
+import { defaultInitialAppPreferences } from '@/constants/defaultPreferences';
 import { isAppLocale, localeOptions } from '@/constants/i18n';
 import { getLocationLabel, taiwanLocations } from '@/constants/taiwanLocations';
 import type { AnimationMode, ThemeColor, ThemeMode } from '@/constants/theme';
@@ -42,16 +42,14 @@ import {
     systemThemeQuery,
     themeColorOptions,
     themeColorStorageKey,
-    themeResolvedStorageKey,
     themeStorageKey,
 } from '@/constants/theme';
 import type { BookmarkControls } from '@/hooks/useBookmarks';
 import { useLocale } from '@/hooks/useLocale';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useTaiwanLocation } from '@/hooks/useTaiwanLocation';
+import { useLocationState } from '@/hooks/useTaiwanLocation';
 import { setTimeZone, useTimeZone } from '@/hooks/useTimeZone';
 import type { WallpaperControls } from '@/hooks/useWallpaper';
-import type { InitialAppPreferences } from '@/types/preferences';
 import { isBrowser } from '@/utils/browserEnv';
 import {
     readStorageValue,
@@ -74,7 +72,6 @@ import { getSettingsSearchResults } from '@/utils/settingsSearch';
 import type { SettingsSearchResult } from '@/utils/settingsSearch';
 import { getCssUrlValue } from '@/utils/wallpaperStyle';
 import { wallpaperAcceptedContentTypes } from '../../shared/wallpaper';
-import { BookmarkManager } from './BookmarkManager';
 import type { BookmarkManagerHandle } from './BookmarkManager';
 import { KeybindSettingsSection } from './KeybindSettingsSection';
 import { QuickLaunchSettingsSection } from './QuickLaunchSettingsSection';
@@ -83,6 +80,11 @@ import { SettingsDropdown } from './SettingsDropdown';
 import type { SettingsDropdownOption } from './SettingsDropdown';
 import { SettingsLink } from './SettingsLink';
 import { TooltipIconButton } from './TooltipIconButton';
+
+const BookmarkManager = React.lazy(async () => {
+    const module = await import('./BookmarkManager');
+    return { default: module.BookmarkManager };
+});
 
 interface ThemeHydrationRoot extends HTMLElement {
     __homepageThemeHydrationObserver?: MutationObserver;
@@ -147,7 +149,6 @@ const applyResolvedTheme = (
     root.dataset.theme = theme;
     root.dataset.themeMode = themeMode;
     root.style.colorScheme = theme;
-    writePreferenceCookie(themeResolvedStorageKey, theme);
 };
 
 const applyThemeMode = (themeMode: ThemeMode) => {
@@ -192,24 +193,17 @@ const releaseThemeHydrationGuard = () => {
 
 interface SettingsMenuProps {
     bookmarkControls: BookmarkControls;
-    closeSignal?: number;
-    isOpen?: boolean;
-    isTriggerHidden?: boolean;
-    initialPreferences: InitialAppPreferences;
-    onOpenChange?: (isOpen: boolean) => void;
+    isOpen: boolean;
+    onOpenChange: (isOpen: boolean) => void;
     onSignIn?: () => void;
-    placement?: 'above' | 'below' | 'mobile';
     wallpaperControls?: WallpaperControls;
 }
 
 export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     bookmarkControls,
-    isOpen: controlledIsOpen,
-    isTriggerHidden = false,
-    initialPreferences,
-    onOpenChange,
+    isOpen,
+    onOpenChange: setMenuOpen,
     onSignIn,
-    placement = 'below',
     wallpaperControls,
 }) => {
     const pathname = usePathname();
@@ -235,26 +229,20 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         isGeolocationAvailable,
         locationTrackingFailed,
         toggleLocationTracking,
-    } = useTaiwanLocation({
-        hasInitialLocationCookie: initialPreferences.hasLocationCookie,
-        initialLocationId: initialPreferences.locationId,
-    });
+    } = useLocationState();
     const timeZone = useTimeZone();
-    const { locale, setLocale, t } = useLocale(initialPreferences.locale);
-    const [internalIsOpen, setInternalIsOpen] = useState(false);
-    const isControlled = controlledIsOpen !== undefined;
-    const isOpen = controlledIsOpen ?? internalIsOpen;
+    const { locale, setLocale, t } = useLocale();
     const [themeMode, setThemeMode] = useState<ThemeMode>(
-        initialPreferences.themeMode
+        defaultInitialAppPreferences.themeMode
     );
     const [hasHydratedThemePreferences, setHasHydratedThemePreferences] =
         useState(false);
     const [animationMode, setAnimationMode] = useState<AnimationMode>(() =>
-        getInitialAnimationMode(initialPreferences.animationMode)
+        getInitialAnimationMode(defaultInitialAppPreferences.animationMode)
     );
     const bookmarkManagerRef = useRef<BookmarkManagerHandle>(null);
     const [selectedThemeColor, setSelectedThemeColor] = useState<ThemeColor>(
-        initialPreferences.themeColor
+        defaultInitialAppPreferences.themeColor
     );
     const [openDropdownId, setOpenDropdownId] = useState<string>();
     const [settingsQuery, setSettingsQuery] = useState('');
@@ -264,8 +252,6 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         useState<SettingsSearchResult>();
     const settingsTitleRef = useRef<HTMLHeadingElement>(null);
     const returnFocusRef = useRef<HTMLElement | undefined>(undefined);
-    const triggerRef = useRef<HTMLButtonElement>(null);
-    const controlRef = useRef<HTMLDivElement>(null);
     const wallpaperInputRef = useRef<HTMLInputElement>(null);
     const categoryBackRef = useRef<HTMLButtonElement>(null);
     const pendingSettingsPathRef = useRef<string | undefined>(undefined);
@@ -301,23 +287,12 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         };
     }, [isOpen, selectedSection, settingsQuery, locale]);
 
-    const setMenuOpen = useCallback(
-        (nextIsOpen: boolean) => {
-            if (!isControlled) {
-                setInternalIsOpen(nextIsOpen);
-            }
-
-            onOpenChange?.(nextIsOpen);
-        },
-        [isControlled, onOpenChange]
-    );
-
     useLayoutEffect(() => {
         const initialThemeMode = getInitialThemeMode(
-            initialPreferences.themeMode
+            defaultInitialAppPreferences.themeMode
         );
         const initialThemeColor = getInitialThemeColor(
-            initialPreferences.themeColor
+            defaultInitialAppPreferences.themeColor
         );
 
         releaseThemeHydrationGuard();
@@ -329,7 +304,10 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
         setThemeMode(initialThemeMode);
         setSelectedThemeColor(initialThemeColor);
         setHasHydratedThemePreferences(true);
-    }, [initialPreferences.themeColor, initialPreferences.themeMode]);
+    }, [
+        defaultInitialAppPreferences.themeColor,
+        defaultInitialAppPreferences.themeMode,
+    ]);
 
     const finishSettingsNavigation = useCallback(() => {
         const targetPath =
@@ -380,13 +358,6 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                 previouslyFocused.getClientRects().length > 0
             ) {
                 previouslyFocused.focus();
-            } else {
-                const fallback =
-                    triggerRef.current ??
-                    controlRef.current
-                        ?.closest('.user-floating-bar')
-                        ?.querySelector<HTMLElement>('.user-menu-trigger');
-                fallback?.focus();
             }
         };
     }, [isOpen]);
@@ -657,13 +628,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                     active !== document.body &&
                     !active.closest('.settings-page')
                         ? active
-                        : (triggerRef.current ??
-                          controlRef.current
-                              ?.closest('.user-floating-bar')
-                              ?.querySelector<HTMLElement>(
-                                  '.user-menu-trigger'
-                              ) ??
-                          undefined);
+                        : undefined;
                 showModalDialog(element);
             }
         },
@@ -1448,27 +1413,5 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
               )
             : undefined;
 
-    return (
-        <div ref={controlRef} className={`settings-control ${placement}`}>
-            {isTriggerHidden ? undefined : (
-                <button
-                    className='settings-trigger'
-                    ref={triggerRef}
-                    type='button'
-                    aria-label={t.settings}
-                    aria-expanded={isOpen}
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        setMenuOpen(!isOpen);
-                    }}
-                >
-                    <span className='settings-trigger-icons' aria-hidden>
-                        <Settings className='settings-trigger-icon settings-trigger-icon-settings' />
-                        <X className='settings-trigger-icon settings-trigger-icon-close' />
-                    </span>
-                </button>
-            )}
-            {settingsPage}
-        </div>
-    );
+    return settingsPage;
 };

@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useState,
+    useSyncExternalStore,
+} from 'react';
 
 import {
     findTaiwanLocation,
     findTaiwanLocationByAqiSiteName,
     findTaiwanLocationByWeatherName,
-    taiwanLocationCookieName,
 } from '@/constants/taiwanLocations';
 import { isBrowser } from '@/utils/browserEnv';
 import { readStorageValue, writeStorageValue } from '@/utils/browserStorage';
@@ -12,7 +18,6 @@ import type { EnvironmentLocation } from '@/utils/environmentLocation';
 import {
     getEnvironmentLocation,
     getLocationForCoordinates,
-    isGlobalLocation,
     isValidCoordinates,
 } from '@/utils/environmentLocation';
 
@@ -20,7 +25,6 @@ const LOCATION_CHANGE_EVENT = 'homepage-location-change';
 const LOCATION_STORAGE_KEY = 'homepage_location_id';
 const LEGACY_AQI_SITE_STORAGE_KEY = 'aqi_site';
 const LEGACY_WEATHER_LOCATION_STORAGE_KEY = 'weather_location';
-const locationCookieMaxAgeSeconds = 60 * 60 * 24 * 365;
 const locationSyncTimeout = 10_000;
 const TRACKING_STORAGE_KEY = 'homepage_location_tracking';
 const trackingListeners = new Set<() => void>();
@@ -50,9 +54,6 @@ function stopWatching() {
 
 function publishLocation(location: EnvironmentLocation) {
     writeStorageValue(LOCATION_STORAGE_KEY, location.id);
-    if (!isGlobalLocation(location)) {
-        writeLocationCookie(location.id);
-    }
     globalThis.dispatchEvent(
         new CustomEvent(LOCATION_CHANGE_EVENT, { detail: location })
     );
@@ -202,11 +203,6 @@ function getLegacyWeatherName(): string | undefined {
     return undefined;
 }
 
-interface UseTaiwanLocationOptions {
-    hasInitialLocationCookie?: boolean;
-    initialLocationId?: string;
-}
-
 function getStoredLocation(): EnvironmentLocation {
     if (!isBrowser()) {
         return findTaiwanLocation(undefined);
@@ -232,16 +228,6 @@ function getStoredLocation(): EnvironmentLocation {
     );
 }
 
-function writeLocationCookie(locationId: string) {
-    const secureAttribute =
-        globalThis.location.protocol === 'https:' ? '; Secure' : '';
-
-    // eslint-disable-next-line unicorn/no-document-cookie -- Cookie Store API is not available in all target browsers.
-    globalThis.document.cookie = `${taiwanLocationCookieName}=${encodeURIComponent(
-        locationId
-    )}; Path=/; Max-Age=${locationCookieMaxAgeSeconds}; SameSite=Lax${secureAttribute}`;
-}
-
 function getLocationFromEvent(event: Event): EnvironmentLocation | undefined {
     if (
         !(event instanceof CustomEvent) ||
@@ -256,10 +242,7 @@ function getLocationFromEvent(event: Event): EnvironmentLocation | undefined {
     return typeof id === 'string' ? getEnvironmentLocation(id) : undefined;
 }
 
-export const useTaiwanLocation = ({
-    hasInitialLocationCookie,
-    initialLocationId,
-}: UseTaiwanLocationOptions = {}): {
+export const useTaiwanLocation = (): {
     locationReady: boolean;
     selectedLocation: EnvironmentLocation;
     geolocationPermission: GeolocationPermissionState;
@@ -274,7 +257,7 @@ export const useTaiwanLocation = ({
 } => {
     const [locationReady, setLocationReady] = useState(false);
     const [selectedLocation, setSelectedLocation] = useState(() =>
-        getEnvironmentLocation(initialLocationId)
+        getEnvironmentLocation(undefined)
     );
     const [geolocationPermission, setGeolocationPermission] =
         useState<GeolocationPermissionState>('pending');
@@ -303,25 +286,12 @@ export const useTaiwanLocation = ({
 
     useEffect(() => {
         setLocationReady(true);
-        const initialLocation = getEnvironmentLocation(initialLocationId);
+        const initialLocation = getEnvironmentLocation(undefined);
         const storedLocation = getStoredLocation();
-        if (
-            hasInitialLocationCookie === true &&
-            !isGlobalLocation(storedLocation)
-        ) {
-            writeStorageValue(LOCATION_STORAGE_KEY, initialLocation.id);
-            return;
-        }
-
         if (storedLocation.id !== initialLocation.id) {
             selectLocation(storedLocation);
-            return;
         }
-
-        if (!isGlobalLocation(initialLocation)) {
-            writeLocationCookie(initialLocation.id);
-        }
-    }, [hasInitialLocationCookie, initialLocationId, selectLocation]);
+    }, [selectLocation]);
 
     useEffect(() => {
         if (!('geolocation' in navigator)) {
@@ -413,3 +383,12 @@ export const useTaiwanLocation = ({
         syncCurrentLocation,
     };
 };
+
+export const LocationContext = createContext<
+    ReturnType<typeof useTaiwanLocation> | undefined
+>(undefined);
+export function useLocationState(): ReturnType<typeof useTaiwanLocation> {
+    const location = useContext(LocationContext);
+    if (!location) {throw new Error('Missing location provider.');}
+    return location;
+}

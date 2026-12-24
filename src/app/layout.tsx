@@ -22,7 +22,6 @@ import {
     defaultThemeColor,
     themeColorStorageKey,
     themePreferenceCookieMaxAgeSeconds,
-    themeResolvedStorageKey,
     themeStorageKey,
 } from '@/constants/theme';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
@@ -65,7 +64,6 @@ const themeInitScript = `
         var localeCookieName = ${JSON.stringify(localeCookieName)};
         var localeStorageKey = ${JSON.stringify(localeStorageKey)};
         var themeColorStorageKey = ${JSON.stringify(themeColorStorageKey)};
-        var themeResolvedStorageKey = ${JSON.stringify(themeResolvedStorageKey)};
         var themeStorageKey = ${JSON.stringify(themeStorageKey)};
         var cookieMaxAge = ${themePreferenceCookieMaxAgeSeconds};
         var root = document.documentElement;
@@ -229,7 +227,6 @@ const themeInitScript = `
         writeCookie(animationStorageKey, animationMode);
         writeCookie(localeCookieName, locale);
         writeCookie(themeStorageKey, themeMode);
-        writeCookie(themeResolvedStorageKey, resolvedTheme);
 
         if (themeColor === 'azure') {
             writeStorage(themeColorStorageKey, themeColor);

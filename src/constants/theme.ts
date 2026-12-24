@@ -5,7 +5,6 @@ export const skipAnimationMode = 'skip';
 export const systemThemeQuery = '(prefers-color-scheme: dark)';
 export const themeColorStorageKey = 'theme-color';
 export const themePreferenceCookieMaxAgeSeconds = 60 * 60 * 24 * 365;
-export const themeResolvedStorageKey = 'theme-resolved';
 export const themeStorageKey = 'theme';
 
 export const themeColorOptions = [

@@ -9,13 +9,11 @@ import {
 
 import { useHomepageAuth } from '@/auth/AuthProvider';
 import { useLocale } from '@/hooks/useLocale';
-import type { InitialAppPreferences } from '@/types/preferences';
 import { SettingsLink } from './SettingsLink';
 
 interface UserFloatingBarProps {
     className?: string;
     closeMenusSignal?: number;
-    initialPreferences: InitialAppPreferences;
     isSupabaseEnabled: boolean;
     showSettingsInMenu?: boolean;
 }
@@ -23,7 +21,6 @@ interface UserFloatingBarProps {
 interface CloseableMenuProps {
     className?: string;
     closeMenusSignal?: number;
-    initialPreferences: InitialAppPreferences;
     showSettingsInMenu?: boolean;
 }
 
@@ -42,11 +39,10 @@ const getDisplayName = (emailAddress?: string, name?: string | null) => {
 const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
     className,
     closeMenusSignal,
-    initialPreferences,
     showSettingsInMenu = false,
 }) => {
     const { isSignedIn, openSignIn, signOut, user } = useHomepageAuth();
-    const { t } = useLocale(initialPreferences.locale);
+    const { t } = useLocale();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
     const emailAddress = user?.email;
@@ -197,10 +193,9 @@ const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
 const UserFloatingBarFallback: React.FC<CloseableMenuProps> = ({
     className,
     closeMenusSignal,
-    initialPreferences,
     showSettingsInMenu = false,
 }) => {
-    const { t } = useLocale(initialPreferences.locale);
+    const { t } = useLocale();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
@@ -292,7 +287,6 @@ const UserFloatingBarFallback: React.FC<CloseableMenuProps> = ({
 export const UserFloatingBar: React.FC<UserFloatingBarProps> = ({
     className,
     closeMenusSignal,
-    initialPreferences,
     isSupabaseEnabled,
     showSettingsInMenu,
 }) => {
@@ -301,7 +295,6 @@ export const UserFloatingBar: React.FC<UserFloatingBarProps> = ({
             <UserFloatingBarContent
                 className={className}
                 closeMenusSignal={closeMenusSignal}
-                initialPreferences={initialPreferences}
                 showSettingsInMenu={showSettingsInMenu}
             />
         );
@@ -311,7 +304,6 @@ export const UserFloatingBar: React.FC<UserFloatingBarProps> = ({
         <UserFloatingBarFallback
             className={className}
             closeMenusSignal={closeMenusSignal}
-            initialPreferences={initialPreferences}
             showSettingsInMenu={showSettingsInMenu}
         />
     );
