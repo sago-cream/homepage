@@ -190,6 +190,17 @@ const normalizeBookmarkNodes = (
         })
         .filter((node): node is BookmarkNodeData => node !== undefined);
 
+// Persist the tree only. Normalization rebuilds the flat search index on read.
+export const storedCategories = (
+    tree: readonly BookmarkCategoryData[]
+): Array<Omit<BookmarkCategoryData, 'links'>> =>
+    tree.map(({ category, children, icon, id }) => ({
+        category,
+        children,
+        icon,
+        id,
+    }));
+
 const normalizeBookmarkTree = (
     bookmarkTree: readonly BookmarkCategoryData[]
 ): BookmarkCategoryData[] => {

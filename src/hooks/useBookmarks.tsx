@@ -15,6 +15,7 @@ import {
     parseBrowserBookmarks,
     replaceBookmarkRootNodes,
     serializeBrowserBookmarks,
+    storedCategories,
 } from '@/utils/bookmarks';
 import { isBrowser } from '@/utils/browserEnv';
 import {
@@ -192,7 +193,7 @@ const storeBookmarkTree = (
     globalThis.localStorage.setItem(
         storageKey,
         JSON.stringify({
-            categories: bookmarkTree,
+            categories: storedCategories(bookmarkTree),
             trash: bookmarkTrash,
             version: bookmarkStorageVersion,
         })
@@ -579,7 +580,7 @@ export const useBookmarks = (
                     `${bookmarkApiPath}?${new URLSearchParams({ account: remoteUserId })}`,
                     {
                         body: JSON.stringify({
-                            categories: nextBookmarkTree,
+                            categories: storedCategories(nextBookmarkTree),
                             trash: nextBookmarkTrash,
                         }),
                         headers: {
@@ -682,6 +683,8 @@ export const useBookmarks = (
                 setSaveState('saving');
                 remoteSaveQueueRef.current = remoteSaveQueueRef.current.then(
                     async () => {
+                        // Every queued save is a full snapshot. A newer edit supersedes it.
+                        if (saveOperation !== saveOperationRef.current) {return;}
                         await saveRemoteBookmarkTree(
                             normalizedBookmarkTree,
                             normalizedBookmarkTrash,

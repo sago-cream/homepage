@@ -8,7 +8,11 @@ import type {
     BookmarkTrashItemData,
 } from '@/types/bookmarks';
 import type { Database, Json } from '@/types/database';
-import { coerceBookmarkTrash, coerceBookmarkTree } from '@/utils/bookmarks';
+import {
+    coerceBookmarkTrash,
+    coerceBookmarkTree,
+    storedCategories,
+} from '@/utils/bookmarks';
 import { migrateQuickLaunchSelection } from '@/utils/quickLaunch';
 
 interface BookmarkData {
@@ -70,7 +74,7 @@ export const saveUserBookmarks = async (
         .from('user_bookmarks')
         .upsert(
             {
-                categories: bookmarkTree as unknown as Json,
+                categories: storedCategories(bookmarkTree) as unknown as Json,
                 trash: trash as unknown as Json,
                 updated_at: new Date().toISOString(),
                 user_id: userId,

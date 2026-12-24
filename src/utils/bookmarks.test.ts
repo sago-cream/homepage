@@ -4,8 +4,10 @@ import { describe, test } from 'node:test';
 import type { BookmarkCategoryData } from '@/types/bookmarks';
 import {
     bookmarkRootCategoryId,
+    coerceBookmarkTree,
     getBookmarkRootNodes,
     replaceBookmarkRootNodes,
+    storedCategories,
 } from './bookmarks';
 
 const bookmarkTree: BookmarkCategoryData[] = [
@@ -69,4 +71,30 @@ describe('bookmark root adapter', () => {
             links: [],
         });
     });
+});
+
+test('stored categories omit the flat index and rebuild it from nested links', () => {
+    const link = bookmarkTree[0].children[0];
+    const tree = coerceBookmarkTree([
+        {
+            category: 'Reading',
+            id: 'reading',
+            children: [
+                {
+                    id: 'folder',
+                    type: 'folder',
+                    title: 'Read later',
+                    children: [link],
+                },
+            ],
+        },
+    ]);
+    assert.ok(tree);
+    const stored = storedCategories(tree);
+    assert.equal('links' in stored[0], false);
+    assert.deepEqual(coerceBookmarkTree(stored), tree);
+    assert.deepEqual(
+        coerceBookmarkTree([{ category: 'Reading', links: [link] }])?.[0].links,
+        [link]
+    );
 });

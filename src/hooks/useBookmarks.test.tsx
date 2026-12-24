@@ -136,6 +136,9 @@ test('an older save response cannot overwrite the cache of a newer edit', async 
         controls.updateCategory(0, { category: 'First' });
     });
     await act(async () => {
+        controls.updateCategory(0, { category: 'Intermediate' });
+    });
+    await act(async () => {
         controls.updateCategory(0, { category: 'Second' });
     });
     await act(async () => {
@@ -143,6 +146,7 @@ test('an older save response cannot overwrite the cache of a newer edit', async 
             Response.json({ categories: [{ ...category, category: 'First' }] })
         );
     });
+    expect(saves).toBe(2);
     expect(readCache('user-a').categories?.[0]?.category).toBe('Second');
     expect(controls.saveState).toBe('saving');
     await act(async () => {
