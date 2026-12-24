@@ -18,7 +18,6 @@ import { UserFloatingBar } from './UserFloatingBar';
 interface LinkPanelProps {
     hidden: boolean;
     bookmarkControls: BookmarkControls;
-    isSupabaseEnabled: boolean;
     isLockedOpen: boolean;
     isSearchNav: boolean;
     highlightedLink?: string;
@@ -38,7 +37,6 @@ const areFolderPathsEqual = (
 export const LinkPanel: React.FC<LinkPanelProps> = ({
     hidden,
     bookmarkControls,
-    isSupabaseEnabled,
     isLockedOpen,
     isSearchNav,
     highlightedLink,
@@ -276,7 +274,6 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                     <UserFloatingBar
                         className='mobile-user-floating-bar'
                         closeMenusSignal={mouseLeaveCloseSignal}
-                        isSupabaseEnabled={isSupabaseEnabled}
                         showSettingsInMenu
                     />
                     <div className={`trigger ${hidden && 'hidden'}`} />
@@ -398,7 +395,6 @@ export const LinkPanel: React.FC<LinkPanelProps> = ({
                             <UserFloatingBar
                                 className='desktop-user-floating-bar'
                                 closeMenusSignal={mouseLeaveCloseSignal}
-                                isSupabaseEnabled={isSupabaseEnabled}
                             />
                         </div>
                     </BookmarkPanelLayersContext>

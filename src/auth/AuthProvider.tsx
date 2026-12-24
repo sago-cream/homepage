@@ -177,8 +177,11 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
     );
 };
 
+export const useOptionalHomepageAuth = (): HomepageAuth | undefined =>
+    useContext(AuthContext);
+
 export const useHomepageAuth = (): HomepageAuth => {
-    const auth = useContext(AuthContext);
+    const auth = useOptionalHomepageAuth();
 
     if (auth === undefined) {
         throw new Error('Homepage AuthProvider is missing.');

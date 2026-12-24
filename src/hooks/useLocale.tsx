@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import type { AppLocale } from '@/constants/i18n';
 import {
@@ -8,16 +8,28 @@ import {
     localeCookieName,
     localeStorageKey,
 } from '@/constants/i18n';
-import { useHydrated } from '@/hooks/useHydrated';
 import { isBrowser } from '@/utils/browserEnv';
 import { readStorageValue, writeStorageValue } from '@/utils/browserStorage';
 import { writePreferenceCookie } from '@/utils/preferenceCookies';
 
-const LOCALE_CHANGE_EVENT = 'homepage-locale-change';
+const listeners = new Set<() => void>();
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+}
 
-function getInitialLocale(initialLocale: AppLocale = defaultLocale): AppLocale {
+function setLocale(locale: AppLocale) {
+    writeStorageValue(localeStorageKey, locale);
+    writePreferenceCookie(localeCookieName, locale);
+    globalThis.document.documentElement.lang = locale;
+    for (const listener of listeners) {listener();}
+}
+
+function readLocale(): AppLocale {
     if (!isBrowser()) {
-        return initialLocale;
+        return defaultLocale;
     }
 
     const documentLocale = globalThis.document.documentElement.lang;
@@ -27,61 +39,18 @@ function getInitialLocale(initialLocale: AppLocale = defaultLocale): AppLocale {
 
     const savedLocale = readStorageValue(localeStorageKey);
 
-    return isAppLocale(savedLocale) ? savedLocale : initialLocale;
+    return isAppLocale(savedLocale) ? savedLocale : defaultLocale;
 }
 
-function getLocaleFromEvent(event: Event): AppLocale | undefined {
-    if (!(event instanceof CustomEvent) || !isAppLocale(event.detail)) {
-        return undefined;
-    }
-
-    return event.detail;
-}
-
-export const useLocale = (
-    initialLocale: AppLocale = defaultLocale
-): {
+export const useLocale = (): {
     locale: AppLocale;
     setLocale: (locale: AppLocale) => void;
     t: ReturnType<typeof getMessages>;
 } => {
-    const [locale, setLocaleState] = useState(() =>
-        getInitialLocale(initialLocale)
+    const locale = useSyncExternalStore<AppLocale>(
+        subscribe,
+        readLocale,
+        () => defaultLocale
     );
-
-    const setLocale = useCallback((nextLocale: AppLocale) => {
-        writeStorageValue(localeStorageKey, nextLocale);
-        writePreferenceCookie(localeCookieName, nextLocale);
-        globalThis.document.documentElement.lang = nextLocale;
-        setLocaleState(nextLocale);
-        globalThis.dispatchEvent(
-            new CustomEvent(LOCALE_CHANGE_EVENT, { detail: nextLocale })
-        );
-    }, []);
-
-    useEffect(() => {
-        globalThis.document.documentElement.lang = locale;
-    }, [locale]);
-
-    useEffect(() => {
-        const onLocaleChange = (event: Event) => {
-            const nextLocale = getLocaleFromEvent(event);
-
-            if (nextLocale !== undefined) {
-                setLocaleState(nextLocale);
-            }
-        };
-
-        globalThis.addEventListener(LOCALE_CHANGE_EVENT, onLocaleChange);
-        return () => {
-            globalThis.removeEventListener(LOCALE_CHANGE_EVENT, onLocaleChange);
-        };
-    }, []);
-
-    const visibleLocale = useHydrated() ? locale : initialLocale;
-    return {
-        locale: visibleLocale,
-        setLocale,
-        t: getMessages(visibleLocale),
-    };
+    return { locale, setLocale, t: getMessages(locale) };
 };

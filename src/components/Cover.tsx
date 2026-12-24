@@ -227,7 +227,6 @@ const CoverContent: React.FC<CoverContentProps> = ({
                     key={accountId ?? 'guest'}
                     bookmarkControls={bookmarkControls}
                     hidden={hideLinks}
-                    isSupabaseEnabled={isSupabaseEnabled}
                     isLockedOpen={isLinkPanelLocked}
                     isSearchNav={inputFocused}
                     highlightedLink={selectedSearchResult?.id}
