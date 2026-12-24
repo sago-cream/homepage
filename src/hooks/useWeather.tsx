@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-import type { GeolocationPermissionState } from '@/hooks/useTaiwanLocation';
-import { useTaiwanLocation } from '@/hooks/useTaiwanLocation';
+import type { useTaiwanLocation } from '@/hooks/useTaiwanLocation';
 import type { WeatherData } from '@/types/environment';
 import { writeStorageValue } from '@/utils/browserStorage';
 import { isWeatherData, readEnvironmentCache } from '@/utils/environmentCache';
@@ -9,12 +8,6 @@ import type { EnvironmentCache } from '@/utils/environmentCache';
 import type { EnvironmentLocation } from '@/utils/environmentLocation';
 
 type CachedWeather = EnvironmentCache<WeatherData>;
-
-interface UseWeatherOptions {
-    hasInitialLocationCookie?: boolean;
-    initialLocationId?: string;
-    initialWeather?: WeatherData;
-}
 
 const BASE_API_URL = '/api/weather';
 const WEATHER_CACHE_KEY_PREFIX = 'weather_cache_cwa_v1';
@@ -72,44 +65,16 @@ async function requestWeather(
     return await request;
 }
 
-export const useWeatherWithInitialData = ({
-    hasInitialLocationCookie,
-    initialLocationId,
-    initialWeather,
-}: UseWeatherOptions): {
+export const useWeather = (
+    state: ReturnType<typeof useTaiwanLocation>
+): {
     weather: WeatherData | undefined;
-    geolocationPermission: GeolocationPermissionState;
     isLoading: boolean;
-    isGeolocationAvailable: boolean;
-    isSyncingLocation: boolean;
-    lastLocationSyncSucceededAt: number | undefined;
-    selectedLocation: EnvironmentLocation;
-    syncCurrentLocation: () => void;
 } => {
-    const {
-        locationReady,
-        selectedLocation,
-        geolocationPermission,
-        isGeolocationAvailable,
-        isSyncingLocation,
-        lastLocationSyncSucceededAt,
-        syncCurrentLocation,
-    } = useTaiwanLocation({
-        hasInitialLocationCookie,
-        initialLocationId,
-    });
-    const initialCachedWeatherRef = useRef<CachedWeather | undefined>(
-        initialWeather === undefined
-            ? undefined
-            : {
-                  data: initialWeather,
-                  locationId: selectedLocation.id,
-                  timestamp: Date.now(),
-              }
-    );
+    const { locationReady, selectedLocation } = state;
     const [cachedWeather, setCachedWeather] = useState<
         CachedWeather | undefined
-    >(() => initialCachedWeatherRef.current);
+    >();
     const weather = cachedWeather?.data;
     const [isLoading, setIsLoading] = useState(false);
 
@@ -133,18 +98,10 @@ export const useWeatherWithInitialData = ({
         if (!locationReady) {
             return undefined;
         }
-        const initialCache = initialCachedWeatherRef.current;
-        initialCachedWeatherRef.current = undefined;
         const cached = getCachedWeather(selectedLocation.id);
 
         if (cached !== undefined) {
             setCachedWeather(cached);
-            setIsLoading(false);
-            return undefined;
-        }
-
-        if (initialCache?.locationId === selectedLocation.id) {
-            updateCache(initialCache.data, selectedLocation);
             setIsLoading(false);
             return undefined;
         }
@@ -176,14 +133,5 @@ export const useWeatherWithInitialData = ({
         };
     }, [locationReady, selectedLocation, updateCache]);
 
-    return {
-        weather,
-        geolocationPermission,
-        isLoading,
-        isGeolocationAvailable,
-        isSyncingLocation,
-        lastLocationSyncSucceededAt,
-        selectedLocation,
-        syncCurrentLocation,
-    };
+    return { weather, isLoading };
 };

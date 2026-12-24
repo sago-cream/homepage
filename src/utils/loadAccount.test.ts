@@ -14,13 +14,14 @@ test('shares one read per account, isolates failures and fetches again after com
     try {
         const [keys, wallpaper, bookmarks, other] = await Promise.all([
             loadAccount('a', 'keybinds'),
-            loadAccount('a', 'wallpaper'),
+            loadAccount('a', 'wallpaper').catch((error: unknown) => error),
             loadAccount('a', 'bookmarks'),
             loadAccount('b', 'keybinds'),
         ]);
         expect(fetcher).toHaveBeenCalledTimes(2);
-        expect(keys.ok && bookmarks.ok && other.ok).toBe(true);
-        expect(wallpaper.status).toBe(502);
+        expect(keys).toBe(bookmarks);
+        expect(other).not.toBe(keys);
+        expect(wallpaper).toEqual(new Error('Could not load wallpaper.'));
         await loadAccount('a', 'keybinds');
         expect(fetcher).toHaveBeenCalledTimes(3);
     } finally {

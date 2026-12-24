@@ -7,23 +7,13 @@ import {
     UserRound,
 } from 'lucide-react';
 
-import { useHomepageAuth } from '@/auth/AuthProvider';
+import { useOptionalHomepageAuth } from '@/auth/AuthProvider';
 import { useLocale } from '@/hooks/useLocale';
-import type { InitialAppPreferences } from '@/types/preferences';
 import { SettingsLink } from './SettingsLink';
 
 interface UserFloatingBarProps {
     className?: string;
     closeMenusSignal?: number;
-    initialPreferences: InitialAppPreferences;
-    isSupabaseEnabled: boolean;
-    showSettingsInMenu?: boolean;
-}
-
-interface CloseableMenuProps {
-    className?: string;
-    closeMenusSignal?: number;
-    initialPreferences: InitialAppPreferences;
     showSettingsInMenu?: boolean;
 }
 
@@ -39,14 +29,14 @@ const getDisplayName = (emailAddress?: string, name?: string | null) => {
     return 'Guest';
 };
 
-const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
+export const UserFloatingBar: React.FC<UserFloatingBarProps> = ({
     className,
     closeMenusSignal,
-    initialPreferences,
     showSettingsInMenu = false,
 }) => {
-    const { isSignedIn, openSignIn, signOut, user } = useHomepageAuth();
-    const { t } = useLocale(initialPreferences.locale);
+    const auth = useOptionalHomepageAuth();
+    const user = auth?.user;
+    const { t } = useLocale();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
     const emailAddress = user?.email;
@@ -56,7 +46,7 @@ const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
             ? user.user_metadata.name
             : undefined
     );
-    const profileLabel = isSignedIn ? displayName : 'Guest';
+    const profileLabel = auth?.isSignedIn ? displayName : 'Guest';
 
     useEffect(() => {
         if (!isMenuOpen) {
@@ -113,151 +103,16 @@ const UserFloatingBarContent: React.FC<CloseableMenuProps> = ({
                 </button>
                 {isMenuOpen ? (
                     <div className='user-menu' role='menu'>
-                        {isSignedIn ? (
-                            <>
-                                <div className='user-menu-email'>
-                                    <Mail className='icon' />
-                                    <span>
-                                        {emailAddress ?? 'No email address'}
-                                    </span>
-                                </div>
-                                {showSettingsInMenu ? (
-                                    <SettingsLink
-                                        className='user-menu-action'
-                                        href='/settings'
-                                        role='menuitem'
-                                        onClick={() => {
-                                            setIsMenuOpen(false);
-                                        }}
-                                    >
-                                        <SettingsIcon className='icon' />
-                                        <span>{t.settings}</span>
-                                    </SettingsLink>
-                                ) : undefined}
-                                <button
-                                    className='user-menu-action'
-                                    type='button'
-                                    role='menuitem'
-                                    onClick={() => {
-                                        setIsMenuOpen(false);
-                                        signOut().catch(() => undefined);
-                                    }}
-                                >
-                                    <LogOut className='icon' />
-                                    <span>Log out</span>
-                                </button>
-                            </>
-                        ) : (
-                            <>
-                                {showSettingsInMenu ? (
-                                    <SettingsLink
-                                        className='user-menu-action'
-                                        href='/settings'
-                                        role='menuitem'
-                                        onClick={() => {
-                                            setIsMenuOpen(false);
-                                        }}
-                                    >
-                                        <SettingsIcon className='icon' />
-                                        <span>{t.settings}</span>
-                                    </SettingsLink>
-                                ) : undefined}
-                                <button
-                                    className='user-menu-action'
-                                    type='button'
-                                    role='menuitem'
-                                    onClick={() => {
-                                        setIsMenuOpen(false);
-                                        openSignIn();
-                                    }}
-                                >
-                                    <LogIn className='icon' />
-                                    <span>Sign in</span>
-                                </button>
-                            </>
-                        )}
-                    </div>
-                ) : undefined}
-            </div>
-            {showSettingsInMenu ? undefined : (
-                <div className='settings-control above'>
-                    <SettingsLink
-                        className='settings-trigger'
-                        href='/settings'
-                        aria-label={t.settings}
-                    >
-                        <SettingsIcon className='icon' />
-                    </SettingsLink>
-                </div>
-            )}
-        </div>
-    );
-};
-
-const UserFloatingBarFallback: React.FC<CloseableMenuProps> = ({
-    className,
-    closeMenusSignal,
-    initialPreferences,
-    showSettingsInMenu = false,
-}) => {
-    const { t } = useLocale(initialPreferences.locale);
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const menuRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (!isMenuOpen) {
-            return undefined;
-        }
-
-        const onClickOutside = (event: MouseEvent) => {
-            if (menuRef.current?.contains(event.target as Node) === false) {
-                setIsMenuOpen(false);
-            }
-        };
-
-        globalThis.document.addEventListener('click', onClickOutside);
-        return () => {
-            globalThis.document.removeEventListener('click', onClickOutside);
-        };
-    }, [isMenuOpen]);
-
-    useEffect(() => {
-        if (closeMenusSignal === undefined) {
-            return;
-        }
-
-        setIsMenuOpen(false);
-    }, [closeMenusSignal]);
-
-    return (
-        <div
-            className={['user-floating-bar', className]
-                .filter(Boolean)
-                .join(' ')}
-        >
-            <div className='user-menu-control' ref={menuRef}>
-                <button
-                    className='user-menu-trigger'
-                    type='button'
-                    aria-label='Open user menu'
-                    aria-haspopup='menu'
-                    aria-expanded={isMenuOpen}
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        setIsMenuOpen((current) => !current);
-                    }}
-                >
-                    <span className='user-avatar' aria-hidden>
-                        <UserRound className='icon' />
-                    </span>
-                    <span className='user-card-name'>Guest</span>
-                </button>
-                {isMenuOpen ? (
-                    <div className='user-menu' role='menu'>
-                        <div className='user-menu-email'>
-                            <Mail className='icon' />
-                            <span>Supabase is not configured</span>
-                        </div>
+                        {!auth || auth.isSignedIn ? (
+                            <div className='user-menu-email'>
+                                <Mail className='icon' />
+                                <span>
+                                    {auth
+                                        ? (emailAddress ?? 'No email address')
+                                        : 'Supabase is not configured'}
+                                </span>
+                            </div>
+                        ) : undefined}
                         {showSettingsInMenu ? (
                             <SettingsLink
                                 className='user-menu-action'
@@ -270,6 +125,30 @@ const UserFloatingBarFallback: React.FC<CloseableMenuProps> = ({
                                 <SettingsIcon className='icon' />
                                 <span>{t.settings}</span>
                             </SettingsLink>
+                        ) : undefined}
+                        {auth ? (
+                            <button
+                                className='user-menu-action'
+                                type='button'
+                                role='menuitem'
+                                onClick={() => {
+                                    setIsMenuOpen(false);
+                                    if (auth.isSignedIn) {
+                                        auth.signOut().catch(() => undefined);
+                                    } else {
+                                        auth.openSignIn();
+                                    }
+                                }}
+                            >
+                                {auth.isSignedIn ? (
+                                    <LogOut className='icon' />
+                                ) : (
+                                    <LogIn className='icon' />
+                                )}
+                                <span>
+                                    {auth.isSignedIn ? 'Log out' : 'Sign in'}
+                                </span>
+                            </button>
                         ) : undefined}
                     </div>
                 ) : undefined}
@@ -286,33 +165,5 @@ const UserFloatingBarFallback: React.FC<CloseableMenuProps> = ({
                 </div>
             )}
         </div>
-    );
-};
-
-export const UserFloatingBar: React.FC<UserFloatingBarProps> = ({
-    className,
-    closeMenusSignal,
-    initialPreferences,
-    isSupabaseEnabled,
-    showSettingsInMenu,
-}) => {
-    if (isSupabaseEnabled) {
-        return (
-            <UserFloatingBarContent
-                className={className}
-                closeMenusSignal={closeMenusSignal}
-                initialPreferences={initialPreferences}
-                showSettingsInMenu={showSettingsInMenu}
-            />
-        );
-    }
-
-    return (
-        <UserFloatingBarFallback
-            className={className}
-            closeMenusSignal={closeMenusSignal}
-            initialPreferences={initialPreferences}
-            showSettingsInMenu={showSettingsInMenu}
-        />
     );
 };

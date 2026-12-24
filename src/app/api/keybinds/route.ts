@@ -1,23 +1,14 @@
 import { ApiError, createApiErrorResponse } from '@/server/apiError';
-import { requireAuthenticatedRequest } from '@/server/auth';
+import { requireMatchingAccount } from '@/server/auth';
 import { getUserKeybinds } from '@/server/keybindStore';
 import type { Json } from '@/types/database';
 import { validateKeybindPayload } from '@/utils/keybinds';
 
 const headers = { 'Cache-Control': 'private, no-store' };
 
-async function authenticate(request: Request) {
-    const auth = await requireAuthenticatedRequest();
-    // Protect a queued save or load from being applied to a newly signed-in account.
-    if (new URL(request.url).searchParams.get('account') !== auth.userId) {
-        throw new ApiError('Account has changed.', 409);
-    }
-    return auth;
-}
-
 export const GET = async (request: Request): Promise<Response> => {
     try {
-        const { client, userId } = await authenticate(request);
+        const { client, userId } = await requireMatchingAccount(request);
         const keybinds = await getUserKeybinds({ client, userId });
         return Response.json({ keybinds }, { headers });
     } catch (error) {
@@ -27,7 +18,7 @@ export const GET = async (request: Request): Promise<Response> => {
 
 export const PUT = async (request: Request): Promise<Response> => {
     try {
-        const { client, userId } = await authenticate(request);
+        const { client, userId } = await requireMatchingAccount(request);
         const value: unknown = await request.json().catch(() => undefined);
         const keybinds = validateKeybindPayload(value);
         if (!keybinds) {

@@ -5,7 +5,6 @@ export const skipAnimationMode = 'skip';
 export const systemThemeQuery = '(prefers-color-scheme: dark)';
 export const themeColorStorageKey = 'theme-color';
 export const themePreferenceCookieMaxAgeSeconds = 60 * 60 * 24 * 365;
-export const themeResolvedStorageKey = 'theme-resolved';
 export const themeStorageKey = 'theme';
 
 export const themeColorOptions = [
@@ -24,14 +23,14 @@ export type AnimationMode =
     | typeof skipAnimationMode;
 export type ThemeColor = (typeof themeColorOptions)[number]['value'];
 export type ThemeMode = 'system' | 'light' | 'dark';
-export type ResolvedTheme = Exclude<ThemeMode, 'system'>;
+type ResolvedTheme = Exclude<ThemeMode, 'system'>;
 
 export const isAnimationMode = (
     value: string | null | undefined
 ): value is AnimationMode =>
     value === normalAnimationMode || value === skipAnimationMode;
 
-export const isResolvedTheme = (
+const isResolvedTheme = (
     value: string | null | undefined
 ): value is ResolvedTheme => value === 'light' || value === 'dark';
 

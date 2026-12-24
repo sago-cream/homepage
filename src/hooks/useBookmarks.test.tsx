@@ -22,32 +22,31 @@ let root: Root;
 let controls: BookmarkControls;
 let userId: string | undefined;
 let authenticated: boolean;
-let token: string | undefined;
 const originalFetch = globalThis.fetch;
 const globals = ['window', 'document', 'localStorage', 'DOMParser'] as const;
 const originals = globals.map(
     (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const
 );
-let getToken = () => Promise.resolve(token);
 
-function Consumer() {
-    controls = useBookmarks(
-        authenticated
-            ? {
-                  auth: {
-                      getToken,
-                      isLoaded: true,
-                      isSignedIn: userId !== undefined,
-                      userId,
-                  },
-              }
-            : {}
-    );
+function Consumer({
+    auth,
+}: {
+    auth: NonNullable<Parameters<typeof useBookmarks>[0]>['auth'];
+}) {
+    controls = useBookmarks(authenticated ? { auth } : {});
     return <span />;
 }
 const render = async () => {
     await act(async () => {
-        root.render(<Consumer />);
+        root.render(
+            <Consumer
+                auth={{
+                    isLoaded: true,
+                    isSignedIn: userId !== undefined,
+                    userId,
+                }}
+            />
+        );
         await Promise.resolve();
     });
 };
@@ -59,8 +58,6 @@ const readCache = (id: string) =>
 beforeEach(() => {
     authenticated = true;
     userId = 'user-a';
-    token = 'token';
-    getToken = () => Promise.resolve(token);
     browser = new Window({ url: 'http://localhost' });
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     for (const key of globals) {
@@ -139,6 +136,9 @@ test('an older save response cannot overwrite the cache of a newer edit', async 
         controls.updateCategory(0, { category: 'First' });
     });
     await act(async () => {
+        controls.updateCategory(0, { category: 'Intermediate' });
+    });
+    await act(async () => {
         controls.updateCategory(0, { category: 'Second' });
     });
     await act(async () => {
@@ -146,6 +146,7 @@ test('an older save response cannot overwrite the cache of a newer edit', async 
             Response.json({ categories: [{ ...category, category: 'First' }] })
         );
     });
+    expect(saves).toBe(2);
     expect(readCache('user-a').categories?.[0]?.category).toBe('Second');
     expect(controls.saveState).toBe('saving');
     await act(async () => {
@@ -223,7 +224,11 @@ test('a successful old-account save cannot reactivate its cache after sign-out',
 
 test('missing credentials report a failed save instead of staying in saving state', async () => {
     await render();
-    token = undefined;
+    globalThis.fetch = mock(() =>
+        Promise.resolve(
+            Response.json({ error: 'Sign in is required.' }, { status: 401 })
+        )
+    ) as unknown as typeof fetch;
     await act(async () => {
         controls.updateCategory(0, { category: 'Unsynced' });
     });
@@ -299,7 +304,6 @@ test('a successful account reload clears a previous load failure', async () => {
     globalThis.fetch = mock(() =>
         Promise.resolve(Response.json({ categories: [category] }))
     ) as unknown as typeof fetch;
-    getToken = () => Promise.resolve(token);
     await render();
     expect(controls.saveState).toBe('saved');
     expect(controls.status).toBeUndefined();

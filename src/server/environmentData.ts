@@ -1,6 +1,5 @@
 import 'server-only';
 
-import type { TaiwanLocation } from '@/constants/taiwanLocations';
 import { selectCwaWeather } from '@/server/cwaWeather';
 import { fetchGlobalWeather } from '@/server/globalEnvironment';
 import type { AqiData, WeatherData } from '@/types/environment';
@@ -18,40 +17,38 @@ const cwaWeatherUrl =
     'https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-A0003-001';
 const sharedDataRevalidateSeconds = 300;
 const staleCacheMaxAgeMs = 30 * 60 * 1000;
-const weatherCache = new Map<string, CachedData<WeatherData>>();
-const aqiCache = new Map<string, CachedData<AqiData>>();
+const maxCachedLocations = 512;
+function createLocationCache<T>() {
+    const entries = new Map<string, CachedData<T>>();
+    return {
+        read(key: string) {
+            const entry = entries.get(key);
+            if (!entry) {
+                return undefined;
+            }
+            if (Date.now() - entry.updatedAt > staleCacheMaxAgeMs) {
+                entries.delete(key);
+                return undefined;
+            }
+            return entry.value;
+        },
+        write(key: string, value: T | undefined) {
+            if (value === undefined) {
+                return;
+            }
+            entries.delete(key);
+            if (entries.size >= maxCachedLocations) {
+                const [oldest] = entries.keys();
+                entries.delete(oldest);
+            }
+            entries.set(key, { updatedAt: Date.now(), value });
+        },
+    };
+}
+const weatherCache = createLocationCache<WeatherData>();
+const aqiCache = createLocationCache<AqiData>();
 
 const getMoenvApiKey = (): string | undefined => process.env.MOENV_API_KEY;
-
-const readCachedData = <T>(
-    cache: ReadonlyMap<string, CachedData<T>>,
-    key: string
-): T | undefined => {
-    const cachedData = cache.get(key);
-
-    if (cachedData === undefined) {
-        return undefined;
-    }
-
-    if (Date.now() - cachedData.updatedAt > staleCacheMaxAgeMs) {
-        return undefined;
-    }
-
-    return cachedData.value;
-};
-
-const createCachedData = <T>(
-    value: T | undefined
-): CachedData<T> | undefined => {
-    if (value === undefined) {
-        return undefined;
-    }
-
-    return {
-        updatedAt: Date.now(),
-        value,
-    };
-};
 
 const getWeatherCacheKey = (lat: number, lon: number): string =>
     `${lat.toFixed(4)},${lon.toFixed(4)}`;
@@ -91,6 +88,7 @@ const buildMoenvUrl = (apiKey: string): URL => {
 
 const fetchMoenvRecords = async (url: URL): Promise<readonly AqiRecord[]> => {
     const response = await fetch(url, {
+        signal: AbortSignal.timeout(10_000),
         next: { revalidate: sharedDataRevalidateSeconds },
     });
 
@@ -146,14 +144,11 @@ export const fetchWeatherByCoordinates = async (
         const payload: unknown = await response.json();
         const weather = selectCwaWeather(payload, lat, lon);
 
-        const cachedWeather = createCachedData(weather);
-        if (cachedWeather !== undefined) {
-            weatherCache.set(cacheKey, cachedWeather);
-        }
+        weatherCache.write(cacheKey, weather);
 
         return weather;
     } catch (error) {
-        const cachedWeather = readCachedData(weatherCache, cacheKey);
+        const cachedWeather = weatherCache.read(cacheKey);
 
         if (cachedWeather !== undefined) {
             console.error('Weather fetch failed; using stale cache:', error);
@@ -163,11 +158,6 @@ export const fetchWeatherByCoordinates = async (
         throw error;
     }
 };
-
-export const fetchWeatherData = async (
-    location: TaiwanLocation
-): Promise<WeatherData | undefined> =>
-    await fetchWeatherByCoordinates(location.lat, location.lon);
 
 export const fetchAqiData = async (
     siteName: string
@@ -187,14 +177,11 @@ export const fetchAqiData = async (
         const record = records.at(0);
         const aqi = record === undefined ? undefined : mapAqiRecord(record);
 
-        const cachedAqi = createCachedData(aqi);
-        if (cachedAqi !== undefined) {
-            aqiCache.set(siteName, cachedAqi);
-        }
+        aqiCache.write(siteName, aqi);
 
         return aqi;
     } catch (error) {
-        const cachedAqi = readCachedData(aqiCache, siteName);
+        const cachedAqi = aqiCache.read(siteName);
 
         if (cachedAqi !== undefined) {
             console.error('AQI fetch failed; using stale cache:', error);

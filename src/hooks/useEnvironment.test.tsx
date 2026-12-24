@@ -12,10 +12,10 @@ import {
 } from '@/constants/taiwanLocations';
 import type { AqiData, WeatherData } from '@/types/environment';
 import { isWeatherData, readEnvironmentCache } from '@/utils/environmentCache';
-import { useAqiWithInitialData } from './useAqi';
+import { useAqi } from './useAqi';
 import { useLocale } from './useLocale';
 import { useTaiwanLocation } from './useTaiwanLocation';
-import { useWeatherWithInitialData } from './useWeather';
+import { useWeather } from './useWeather';
 
 const weather: WeatherData = { temp: 25, weatherType: 'clear' };
 const aqi: AqiData = {
@@ -55,10 +55,11 @@ const originals = bindings.map(
 );
 
 function useControls() {
+    const currentLocation = useTaiwanLocation();
     return {
-        weather: useWeatherWithInitialData({}),
-        aqi: useAqiWithInitialData({}),
-        location: useTaiwanLocation(),
+        weather: useWeather(currentLocation),
+        aqi: useAqi(currentLocation),
+        location: currentLocation,
         locale: useLocale(),
     };
 }
@@ -190,7 +191,7 @@ test('blocked storage preserves fetched data, manual location selection, and loc
         consumers[0].locale.setLocale('zh-TW');
     });
     expect(consumers[0].location.selectedLocation.id).toBe(otherLocation.id);
-    expect(consumers[0].weather.selectedLocation.id).toBe(otherLocation.id);
+    expect(consumers[0].location.selectedLocation.id).toBe(otherLocation.id);
     expect(consumers[0].locale.locale).toBe('zh-TW');
     expect(consumers[0].weather.isLoading).toBe(false);
     expect(consumers[0].aqi.isLoading).toBe(false);
@@ -298,7 +299,7 @@ test('international location retains rounded coordinates and uses coordinate-bas
     await act(async () => {
         consumers[0].location.selectLocationId('global:35.6762,139.6503');
     });
-    expect(consumers[0].weather.selectedLocation.id).toBe(
+    expect(consumers[0].location.selectedLocation.id).toBe(
         'global:35.68,139.65'
     );
     expect(browser.localStorage.getItem('homepage_location_id')).toBe(

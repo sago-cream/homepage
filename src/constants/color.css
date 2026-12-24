@@ -56,18 +56,6 @@
         var(--theme-secondary-saturation),
         var(--theme-secondary-lightness)
     );
-    --clr-secondary-alpha: hsl(
-        var(--theme-secondary-hue)
-            var(--theme-secondary-saturation)
-            var(--theme-secondary-lightness) /
-            0.8
-    );
-    --clr-secondary-alpha-2: hsl(
-        var(--theme-secondary-hue)
-            var(--theme-secondary-saturation)
-            var(--theme-secondary-lightness) /
-            0.3
-    );
 
     --clr-neutral: hsl(249, 25%, 37%);
     --clr-neutral-light: #fff;
@@ -90,7 +78,6 @@
     --clr-search-icon-active: var(--clr-disabled);
     --clr-search-suggestion-bg: var(--clr-search-field-bg-active);
     --clr-search-suggestion-bg-active: var(--clr-search-field-bg-active);
-    --clr-search-suggestion-border: var(--clr-text-alpha-2);
     --clr-search-suggestion-icon: var(--clr-search-suggestion-text-active);
     --clr-search-suggestion-text: var(--clr-search-field-placeholder);
     --clr-search-suggestion-text-active: var(--clr-search-field-text);
@@ -100,10 +87,8 @@
     --clr-text-alpha: hsla(0, 0%, 13%, 0.5);
     --clr-text-alpha-2: hsla(0, 0%, 13%, 0.05);
     --clr-panel-bg: var(--clr-neutral-light-alpha);
-    --clr-panel-border: var(--clr-neutral-light-alpha);
     --clr-overlay: #0005;
     --clr-wallpaper-overlay: hsla(0, 0%, 13%, 0.16);
-    --clr-trigger: #52a5;
     --clr-footer-bg: hsl(0, 0%, 13%);
     --shadow-search-field: none;
     --shadow-search-field-hover: none;
@@ -151,7 +136,6 @@
     --clr-search-icon-active: var(--clr-sky-4);
     --clr-search-suggestion-bg: var(--clr-search-field-bg-active);
     --clr-search-suggestion-bg-active: var(--clr-search-field-bg-active);
-    --clr-search-suggestion-border: var(--clr-text-alpha-2);
     --clr-search-suggestion-icon: var(--clr-search-suggestion-text-active);
     --clr-search-suggestion-text: var(--clr-search-field-placeholder);
     --clr-search-suggestion-text-active: var(--clr-search-field-text);
@@ -161,10 +145,8 @@
     --clr-text-alpha: hsla(218, 21%, 86%, 0.72);
     --clr-text-alpha-2: hsla(218, 21%, 86%, 0.12);
     --clr-panel-bg: hsla(228, 19%, 14%, 0.78);
-    --clr-panel-border: hsla(262, 69%, 74%, 0.24);
     --clr-overlay: #0008;
     --clr-wallpaper-overlay: hsla(226, 26%, 9%, 0.32);
-    --clr-trigger: var(--clr-primary-alpha);
     --clr-footer-bg: hsl(226, 26%, 9%);
 
     --shadow-panel: 0 0 0 1px rgba(255, 255, 255, 0.08);

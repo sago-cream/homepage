@@ -17,7 +17,7 @@ export type CategoryData = {
     links: BookmarkLinkData[];
 };
 
-export interface CategoryIconOption {
+interface CategoryIconOption {
     Icon: LucideIcon;
     iconName: string;
     label: string;
@@ -60,16 +60,12 @@ export const categoryIconOptions: CategoryIconOption[] = Object.keys(
 export const normalizeCategoryIconSearch = (value: string): string =>
     normalizeIconSearchText(value);
 
-export const isCategoryIconName = (
-    iconName: string | undefined
-): iconName is string =>
+const isCategoryIconName = (iconName: string | undefined): iconName is string =>
     iconName !== undefined && categoryIconNames.has(iconName);
 
 const fallbackCategoryIconName = 'Folder';
 
-export const resolveBookmarkIconName = (
-    iconName: string | undefined
-): string =>
+const resolveBookmarkIconName = (iconName: string | undefined): string =>
     isCategoryIconName(iconName) ? iconName : fallbackCategoryIconName;
 
 export const resolveFolderIconName = (

@@ -3,7 +3,6 @@ import { usePathname } from 'next/navigation';
 
 import type { BookmarkControls } from '@/hooks/useBookmarks';
 import { useHydrated } from '@/hooks/useHydrated';
-import type { InitialAppPreferences } from '@/types/preferences';
 import {
     getSettingsSection,
     navigateSettings,
@@ -13,9 +12,8 @@ import { WallpaperSettingsMenu } from './WallpaperSettingsMenu';
 
 export const RoutedSettings: React.FC<{
     bookmarkControls: BookmarkControls;
-    initialPreferences: InitialAppPreferences;
     isSupabaseEnabled: boolean;
-}> = ({ bookmarkControls, initialPreferences, isSupabaseEnabled }) => {
+}> = ({ bookmarkControls, isSupabaseEnabled }) => {
     const pathname = usePathname();
     const isOpen =
         pathname === '/settings' || getSettingsSection(pathname) !== undefined;
@@ -33,9 +31,7 @@ export const RoutedSettings: React.FC<{
     }
     const props = {
         bookmarkControls,
-        initialPreferences,
         isOpen,
-        isTriggerHidden: true,
         onOpenChange,
     };
     return isSupabaseEnabled ? (

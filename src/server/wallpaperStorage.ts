@@ -6,7 +6,7 @@ import { ApiError } from '@/server/apiError';
 import type { Database } from '@/types/database';
 import type { WallpaperContentType } from '../../shared/wallpaper';
 
-export const wallpaperBucket = 'wallpapers';
+const wallpaperBucket = 'wallpapers';
 
 export const writeWallpaperObject = async (
     client: SupabaseClient<Database>,

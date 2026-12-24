@@ -3,8 +3,9 @@ import type {
     BookmarkLinkData,
     BookmarkNodeData,
 } from '@/types/bookmarks';
+import { getBookmarkLinks } from './bookmarks';
 
-export const legacyQuickLaunchTitles = [
+const legacyQuickLaunchTitles = [
     'Instagram',
     'Twitter',
     'Facebook',
@@ -37,11 +38,10 @@ const mapLinks = (
                 ? { ...node, children: mapNodes(node.children) }
                 : transform(node)
         );
-    return tree.map((category) => ({
-        ...category,
-        children: mapNodes(category.children),
-        links: category.links.map(transform),
-    }));
+    return tree.map((category) => {
+        const children = mapNodes(category.children);
+        return { ...category, children, links: getBookmarkLinks(children) };
+    });
 };
 
 // Only persisted collections predating explicit selection receive the legacy lineup.

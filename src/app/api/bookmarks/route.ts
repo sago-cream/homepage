@@ -1,5 +1,8 @@
 import { ApiError, createApiErrorResponse } from '@/server/apiError';
-import { requireAuthenticatedRequest } from '@/server/auth';
+import {
+    requireAuthenticatedRequest,
+    requireMatchingAccount,
+} from '@/server/auth';
 import { getUserBookmarks, saveUserBookmarks } from '@/server/bookmarkStore';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -32,7 +35,7 @@ export const GET = async (): Promise<Response> => {
 
 export const POST = async (request: Request): Promise<Response> => {
     try {
-        const { client, userId } = await requireAuthenticatedRequest();
+        const { client, userId } = await requireMatchingAccount(request);
         const bookmarkData = await readBookmarkPayload(request);
 
         return Response.json(

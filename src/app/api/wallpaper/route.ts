@@ -1,5 +1,8 @@
 import { createApiErrorResponse } from '@/server/apiError';
-import { requireAuthenticatedRequest } from '@/server/auth';
+import {
+    requireAuthenticatedRequest,
+    requireMatchingAccount,
+} from '@/server/auth';
 import { clearUserWallpaper, getUserWallpaper } from '@/server/wallpaperStore';
 
 export const GET = async (): Promise<Response> => {
@@ -14,9 +17,9 @@ export const GET = async (): Promise<Response> => {
     }
 };
 
-export const DELETE = async (): Promise<Response> => {
+export const DELETE = async (request: Request): Promise<Response> => {
     try {
-        const { client, userId } = await requireAuthenticatedRequest();
+        const { client, userId } = await requireMatchingAccount(request);
         await clearUserWallpaper(client, userId);
 
         return Response.json({ wallpaper: undefined });

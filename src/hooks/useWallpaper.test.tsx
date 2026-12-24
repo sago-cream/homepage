@@ -12,7 +12,6 @@ import type { WallpaperControls } from './useWallpaper';
 let userId: string | undefined = 'user-a';
 await mock.module('@/auth/AuthProvider', () => ({
     useHomepageAuth: () => ({
-        getToken: () => Promise.resolve('token'),
         isLoaded: true,
         isSignedIn: userId !== undefined,
         userId,

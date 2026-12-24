@@ -754,6 +754,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
             : sidebarItems.filter(({ node }) =>
                   nodeMatchesSearch(node, normalizedQuery)
               );
+    const selectedIds = new Set(selection?.nodeIds);
     const getSelectedIds = (
         pane: 'left' | 'right',
         atLocation: BookmarkLocation,
@@ -763,7 +764,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
         selection.query === normalizedQuery &&
         isSameLocation(selection.location, atLocation)
             ? nodes
-                  .filter((node) => selection.nodeIds.includes(node.id))
+                  .filter((node) => selectedIds.has(node.id))
                   .map((node) => node.id)
             : [];
     const leftSelectedIds = getSelectedIds(
@@ -776,6 +777,9 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
         rightLocation,
         visibleNodes
     );
+    const leftSelection = new Set(leftSelectedIds);
+    const rightSelection = new Set(rightSelectedIds);
+    const dragging = new Set(draggingIds);
     const selectRow = (
         event: React.MouseEvent<HTMLDivElement>,
         pane: 'left' | 'right',
@@ -1027,10 +1031,14 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
         });
     };
 
-    const quickLaunchBookmarkIds = new Set(
-        getQuickLaunchBookmarks(bookmarkControls.bookmarkTree).map(
-            (bookmark) => bookmark.id
-        )
+    const quickLaunchBookmarkIds = useMemo(
+        () =>
+            new Set(
+                getQuickLaunchBookmarks(bookmarkTree).map(
+                    (bookmark) => bookmark.id
+                )
+            ),
+        [bookmarkTree]
     );
     const getAddToQuickLaunchAction = (bookmarkId: string) =>
         bookmarkControls.canEdit && !quickLaunchBookmarkIds.has(bookmarkId)
@@ -2020,13 +2028,13 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
                                                         folder !== undefined
                                                     }
                                                     selected={isSelected}
-                                                    multiSelected={leftSelectedIds.includes(
+                                                    multiSelected={leftSelection.has(
                                                         itemKey
                                                     )}
                                                     selectedNodeIds={
                                                         leftSelectedIds
                                                     }
-                                                    dragging={draggingIds.includes(
+                                                    dragging={dragging.has(
                                                         itemKey
                                                     )}
                                                     onClickCapture={(event) => {
@@ -2058,7 +2066,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
                                                                         type='button'
                                                                         aria-pressed={
                                                                             isSelected ||
-                                                                            leftSelectedIds.includes(
+                                                                            leftSelection.has(
                                                                                 itemKey
                                                                             )
                                                                         }
@@ -2135,7 +2143,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
                                                                         bookmark={
                                                                             bookmark
                                                                         }
-                                                                        selected={leftSelectedIds.includes(
+                                                                        selected={leftSelection.has(
                                                                             itemKey
                                                                         )}
                                                                         onClick={() => {
@@ -2291,15 +2299,13 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
                                                 selected={
                                                     selectedKey === rowKey
                                                 }
-                                                multiSelected={rightSelectedIds.includes(
+                                                multiSelected={rightSelection.has(
                                                     node.id
                                                 )}
                                                 selectedNodeIds={
                                                     rightSelectedIds
                                                 }
-                                                dragging={draggingIds.includes(
-                                                    node.id
-                                                )}
+                                                dragging={dragging.has(node.id)}
                                                 onClickCapture={(event) => {
                                                     selectRow(
                                                         event,
@@ -2317,7 +2323,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
                                                                 ref={sourceRef}
                                                                 className='bookmark-workspace-tree-item'
                                                                 type='button'
-                                                                aria-pressed={rightSelectedIds.includes(
+                                                                aria-pressed={rightSelection.has(
                                                                     node.id
                                                                 )}
                                                                 onClick={() => {
@@ -2349,7 +2355,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
                                                                     sourceRef
                                                                 }
                                                                 bookmark={node}
-                                                                selected={rightSelectedIds.includes(
+                                                                selected={rightSelection.has(
                                                                     node.id
                                                                 )}
                                                                 onClick={() => {

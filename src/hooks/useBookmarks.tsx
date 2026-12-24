@@ -15,6 +15,7 @@ import {
     parseBrowserBookmarks,
     replaceBookmarkRootNodes,
     serializeBrowserBookmarks,
+    storedCategories,
 } from '@/utils/bookmarks';
 import { isBrowser } from '@/utils/browserEnv';
 import {
@@ -66,7 +67,6 @@ export interface BookmarkLocationInput {
 }
 
 export interface BookmarkControls {
-    addBookmark: (categoryIndex: number, bookmark: BookmarkInput) => boolean;
     addBookmarksToLocation: (
         location: BookmarkLocationInput,
         bookmarks: readonly BookmarkInput[]
@@ -105,12 +105,6 @@ export interface BookmarkControls {
     restoreTrashItem: (trashItemId: string) => boolean;
     saveState: BookmarkSaveState;
     status?: BookmarkStatus;
-    updateBookmark: (
-        categoryIndex: number,
-        bookmarkId: string,
-        bookmark: BookmarkInput,
-        nextCategoryIndex?: number
-    ) => boolean;
     updateBookmarkInLocation: (
         location: BookmarkLocationInput,
         bookmarkId: string,
@@ -121,7 +115,6 @@ export interface BookmarkControls {
         categoryIndex: number,
         category: BookmarkCategoryInput
     ) => boolean;
-    updateCategoryIcon: (categoryIndex: number, icon: string) => void;
     updateFolder: (
         location: BookmarkLocationInput,
         folder: BookmarkFolderInput
@@ -139,7 +132,6 @@ interface StoredBookmarkData {
 }
 
 interface BookmarkAuthState {
-    getToken: () => Promise<string | undefined>;
     isLoaded: boolean;
     isSignedIn: boolean | undefined;
     userId: null | string | undefined;
@@ -201,7 +193,7 @@ const storeBookmarkTree = (
     globalThis.localStorage.setItem(
         storageKey,
         JSON.stringify({
-            categories: bookmarkTree,
+            categories: storedCategories(bookmarkTree),
             trash: bookmarkTrash,
             version: bookmarkStorageVersion,
         })
@@ -502,6 +494,12 @@ const readBookmarkResponse = async (
         );
     }
 
+    return parseBookmarkData(payload);
+};
+
+function parseBookmarkData(
+    payload: { categories?: unknown; trash?: unknown } | { error?: string }
+): BookmarkApiResponse {
     if (!('categories' in payload) || payload.categories === undefined) {
         return {};
     }
@@ -515,13 +513,12 @@ const readBookmarkResponse = async (
     }
 
     return { categories, trash };
-};
+}
 
 export const useBookmarks = (
     options: UseBookmarksOptions = {}
 ): BookmarkControls => {
     const hasAuth = options.auth !== undefined;
-    const getToken = options.auth?.getToken;
     const isAuthLoaded = options.auth?.isLoaded === true;
     const remoteUserId =
         isAuthLoaded &&
@@ -561,24 +558,6 @@ export const useBookmarks = (
         };
     }, [hasAuth, isAuthLoaded, remoteUserId]);
 
-    const getAuthHeaders = useCallback(async (): Promise<
-        Record<'Authorization', string> | undefined
-    > => {
-        if (getToken === undefined || remoteUserId === undefined) {
-            return undefined;
-        }
-
-        const token = await getToken();
-
-        if (typeof token !== 'string') {
-            return undefined;
-        }
-
-        return {
-            Authorization: `Bearer ${token}`,
-        };
-    }, [getToken, remoteUserId]);
-
     const saveRemoteBookmarkTree = useCallback(
         async (
             nextBookmarkTree: readonly BookmarkCategoryData[],
@@ -593,25 +572,23 @@ export const useBookmarks = (
             }
 
             try {
-                const headers = await getAuthHeaders();
-                if (!isCurrentSession()) {
-                    return false;
-                }
-                if (headers === undefined || remoteUserId === undefined) {
+                if (remoteUserId === undefined) {
                     throw new Error('Bookmark session is unavailable.');
                 }
 
-                const response = await fetch(bookmarkApiPath, {
-                    body: JSON.stringify({
-                        categories: nextBookmarkTree,
-                        trash: nextBookmarkTrash,
-                    }),
-                    headers: {
-                        ...headers,
-                        'Content-Type': 'application/json',
-                    },
-                    method: 'POST',
-                });
+                const response = await fetch(
+                    `${bookmarkApiPath}?${new URLSearchParams({ account: remoteUserId })}`,
+                    {
+                        body: JSON.stringify({
+                            categories: storedCategories(nextBookmarkTree),
+                            trash: nextBookmarkTrash,
+                        }),
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        method: 'POST',
+                    }
+                );
                 const payload = await readBookmarkResponse(response);
                 if (
                     !isCurrentSession() ||
@@ -655,7 +632,7 @@ export const useBookmarks = (
                 return false;
             }
         },
-        [getAuthHeaders, remoteUserId]
+        [remoteUserId]
     );
 
     const commitBookmarkTree = useCallback(
@@ -706,6 +683,10 @@ export const useBookmarks = (
                 setSaveState('saving');
                 remoteSaveQueueRef.current = remoteSaveQueueRef.current.then(
                     async () => {
+                        // Every queued save is a full snapshot. A newer edit supersedes it.
+                        if (saveOperation !== saveOperationRef.current) {
+                            return;
+                        }
                         await saveRemoteBookmarkTree(
                             normalizedBookmarkTree,
                             normalizedBookmarkTrash,
@@ -773,17 +754,9 @@ export const useBookmarks = (
 
         const loadRemoteBookmarkTree = async () => {
             try {
-                const headers = await getAuthHeaders();
-                if (headers === undefined) {
-                    return;
-                }
-
-                const response = await loadAccount(
-                    remoteUserId,
-                    'bookmarks',
-                    headers
+                const payload = parseBookmarkData(
+                    await loadAccount(remoteUserId, 'bookmarks')
                 );
-                const payload = await readBookmarkResponse(response);
 
                 if (
                     !isCurrent ||
@@ -836,8 +809,7 @@ export const useBookmarks = (
             isCurrent = false;
         };
     }, [
-        getAuthHeaders,
-        getToken,
+        options.auth,
         hasAuth,
         initialStoredData.categories,
         isAuthLoaded,
@@ -1234,17 +1206,6 @@ export const useBookmarks = (
         [bookmarkTree, updateBookmarkLocation]
     );
 
-    const addBookmark = useCallback(
-        (categoryIndex: number, bookmarkInput: BookmarkInput) =>
-            addBookmarkToLocation(
-                {
-                    categoryIndex,
-                },
-                bookmarkInput
-            ),
-        [addBookmarkToLocation]
-    );
-
     const updateBookmarkInLocation = useCallback(
         (
             location: BookmarkLocationInput,
@@ -1377,26 +1338,6 @@ export const useBookmarks = (
         [bookmarkTree, commitBookmarkTree, updateBookmarkLocation]
     );
 
-    const updateBookmark = useCallback(
-        (
-            categoryIndex: number,
-            bookmarkId: string,
-            bookmarkInput: BookmarkInput,
-            nextCategoryIndex = categoryIndex
-        ) =>
-            updateBookmarkInLocation(
-                {
-                    categoryIndex,
-                },
-                bookmarkId,
-                bookmarkInput,
-                {
-                    categoryIndex: nextCategoryIndex,
-                }
-            ),
-        [updateBookmarkInLocation]
-    );
-
     const deleteBookmark = useCallback(
         (categoryIndex: number, bookmarkId: string) => {
             const categoryData = bookmarkTree.at(categoryIndex);
@@ -1436,28 +1377,6 @@ export const useBookmarks = (
             return didCommit ? trashItemId : false;
         },
         [bookmarkTrash, bookmarkTree, commitBookmarkTree]
-    );
-
-    const updateCategoryIcon = useCallback(
-        (categoryIndex: number, icon: string) => {
-            if (
-                categoryIndex < 0 ||
-                categoryIndex >= bookmarkTree.length ||
-                bookmarkTree[categoryIndex]?.icon === icon
-            ) {
-                return;
-            }
-
-            const nextBookmarkTree = bookmarkTree.map(
-                (categoryData, currentIndex) =>
-                    currentIndex === categoryIndex
-                        ? { ...categoryData, icon }
-                        : categoryData
-            );
-
-            commitBookmarkTree(nextBookmarkTree);
-        },
-        [bookmarkTree, commitBookmarkTree]
     );
 
     const replaceBookmarkTree = useCallback(
@@ -1526,7 +1445,6 @@ export const useBookmarks = (
     );
 
     return {
-        addBookmark,
         addBookmarksToLocation,
         addBookmarkToLocation,
         addCategory,
@@ -1546,10 +1464,8 @@ export const useBookmarks = (
         restoreTrashItem,
         saveState,
         status,
-        updateBookmark,
         updateBookmarkInLocation,
         updateCategory,
-        updateCategoryIcon,
         updateFolder,
     };
 };

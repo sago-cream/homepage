@@ -5,7 +5,7 @@ import { timeZoneStorageKey } from '@/utils/browserStorage';
 let sessionOverride: string | undefined;
 const changeEvent = 'homepage-time-zone-change';
 
-export const isTimeZone = (value: string): boolean => {
+const isTimeZone = (value: string): boolean => {
     if (value === 'local') {
         return true;
     }

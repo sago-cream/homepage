@@ -3,7 +3,7 @@ export interface BookmarkLocation {
     folderPath: string[];
 }
 
-export interface BookmarkDeletion extends BookmarkLocation {
+interface BookmarkDeletion extends BookmarkLocation {
     kind: 'bookmark' | 'category' | 'folder';
 }
 

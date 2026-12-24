@@ -1,37 +1,45 @@
-type Section = 'bookmarks' | 'wallpaper' | 'keybinds';
-const pending = new Map<string, Promise<Response>>();
+import type { WallpaperAsset } from '../../shared/wallpaper';
 
-// Share only the initial in-flight read. Edits and conflict checks must always see fresh data, and
-// one unmount must not abort another consumer's request.
+type Section = 'bookmarks' | 'wallpaper' | 'keybinds';
+interface AccountData {
+    categories?: unknown;
+    trash?: unknown;
+    wallpaper?: WallpaperAsset;
+    keybinds?: unknown;
+    failed?: Partial<Record<Section, boolean>>;
+}
+
+const pending = new Map<string, Promise<AccountData>>();
+
+async function fetchAccount(account: string): Promise<AccountData> {
+    const response = await fetch(
+        `/api/account?${new URLSearchParams({ account })}`,
+        {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(30_000),
+        }
+    );
+    if (!response.ok) {
+        throw new Error('Could not load account.');
+    }
+    return (await response.json()) as AccountData;
+}
+
+// Share only in-flight reads, including decoding. Subsequent edits need fresh data.
 export async function loadAccount(
     account: string,
-    section: Section,
-    headers?: HeadersInit
-): Promise<Response> {
+    section: Section
+): Promise<AccountData> {
     let request = pending.get(account);
     if (!request) {
-        request = fetch(`/api/account?${new URLSearchParams({ account })}`, {
-            cache: 'no-store',
-            headers,
-            signal: AbortSignal.timeout(30_000),
-        }).finally(() => {
+        request = fetchAccount(account).finally(() => {
             pending.delete(account);
         });
         pending.set(account, request);
     }
-    const shared = await request;
-    const response = shared.clone();
-    if (!response.ok) {
-        return response;
-    }
-    const data = (await response.json()) as {
-        failed?: Partial<Record<Section, boolean>>;
-    };
+    const data = await request;
     if (data.failed?.[section]) {
-        return Response.json(
-            { error: `Could not load ${section}.` },
-            { status: 502 }
-        );
+        throw new Error(`Could not load ${section}.`);
     }
-    return Response.json(data);
+    return data;
 }

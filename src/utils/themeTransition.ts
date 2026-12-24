@@ -1,4 +1,4 @@
-import { themeResolvedStorageKey, themeStorageKey } from '@/constants/theme';
+import { themeStorageKey } from '@/constants/theme';
 import { createBlobPath } from '@/hooks/themeTransitionUtils';
 import { writeStorageValue } from '@/utils/browserStorage';
 import { writePreferenceCookie } from '@/utils/preferenceCookies';
@@ -19,7 +19,6 @@ const applyTheme = (nextDarkMode: boolean) => {
     root.style.colorScheme = nextTheme;
     writeStorageValue(themeStorageKey, nextTheme);
     writePreferenceCookie(themeStorageKey, nextTheme);
-    writePreferenceCookie(themeResolvedStorageKey, nextTheme);
 };
 
 export const runThemeTransition = ({

@@ -1,5 +1,5 @@
 import { ApiError, createApiErrorResponse } from '@/server/apiError';
-import { requireAuthenticatedRequest } from '@/server/auth';
+import { requireMatchingAccount } from '@/server/auth';
 import {
     deleteWallpaperObject,
     writeWallpaperObject,
@@ -25,7 +25,7 @@ const readInteger = (formData: FormData, name: string): number => {
 
 export const POST = async (request: Request): Promise<Response> => {
     try {
-        const { client, userId } = await requireAuthenticatedRequest();
+        const { client, userId } = await requireMatchingAccount(request);
 
         const formData = await request.formData();
         const file = formData.get('file');
