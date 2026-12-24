@@ -25,7 +25,10 @@ const readAccountKeybinds = async (response: Response): Promise<Keybind[]> => {
     if (!response.ok) {
         throw new Error('Keybind sync failed.');
     }
-    const data: unknown = await response.json();
+    return parseKeybinds(await response.json());
+};
+
+const parseKeybinds = (data: unknown): Keybind[] => {
     if (typeof data !== 'object' || data === null || !('keybinds' in data)) {
         throw new Error('Invalid keybind response.');
     }
@@ -134,7 +137,7 @@ function SignedInKeybinds({
         controllerRef.current = controller;
         const load = async () => {
             try {
-                const data = await readAccountKeybinds(
+                const data = parseKeybinds(
                     await loadAccount(accountId, 'keybinds')
                 );
                 if (!controller.signal.aborted) {

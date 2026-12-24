@@ -5,7 +5,6 @@ import {
     useCallback,
     useContext,
     useEffect,
-    useEffectEvent,
     useRef,
     useState,
 } from 'react';
@@ -244,7 +243,7 @@ const readWallpaperResponse = async (
 };
 
 const useWallpaperController = (): WallpaperControls => {
-    const { getToken, isLoaded, isSignedIn, userId } = useHomepageAuth();
+    const { isLoaded, isSignedIn, userId } = useHomepageAuth();
     const [wallpaper, setWallpaper] = useState<WallpaperAsset>();
     const [error, setError] = useState<string>();
     const [isBusy, setIsBusy] = useState(false);
@@ -261,22 +260,6 @@ const useWallpaperController = (): WallpaperControls => {
         },
         []
     );
-
-    const getAuthHeaders = useCallback(async (): Promise<
-        Record<'Authorization', string>
-    > => {
-        const token = await getToken();
-
-        if (typeof token !== 'string') {
-            throw new TypeError('Sign in is required.');
-        }
-
-        return {
-            Authorization: `Bearer ${token}`,
-        };
-    }, [getToken]);
-
-    const getLoadAuthHeaders = useEffectEvent(getAuthHeaders);
 
     useEffect(() => {
         revision.current++;
@@ -299,15 +282,10 @@ const useWallpaperController = (): WallpaperControls => {
 
         const loadWallpaper = async () => {
             try {
-                const response = await loadAccount(
-                    userId,
-                    'wallpaper',
-                    await getLoadAuthHeaders()
-                );
+                const payload = await loadAccount(userId, 'wallpaper');
                 if (controller.signal.aborted) {
                     return;
                 }
-                const payload = await readWallpaperResponse(response);
 
                 if (revision.current !== currentRevision) {
                     return;
@@ -364,10 +342,6 @@ const useWallpaperController = (): WallpaperControls => {
                     assetId,
                     processed.contentType
                 );
-                const headers = await getAuthHeaders();
-                if (revision.current !== currentRevision) {
-                    return;
-                }
                 const formData = new FormData();
                 formData.set(
                     'file',
@@ -378,11 +352,13 @@ const useWallpaperController = (): WallpaperControls => {
                 formData.set('pathname', pathname);
                 formData.set('width', String(processed.width));
                 setProgress(50);
-                const response = await fetch(wallpaperUploadApiPath, {
-                    body: formData,
-                    headers,
-                    method: 'POST',
-                });
+                const response = await fetch(
+                    `${wallpaperUploadApiPath}?${new URLSearchParams({ account: userId })}`,
+                    {
+                        body: formData,
+                        method: 'POST',
+                    }
+                );
                 const payload = await readWallpaperResponse(response);
 
                 if (revision.current !== currentRevision) {
@@ -406,7 +382,7 @@ const useWallpaperController = (): WallpaperControls => {
                 }
             }
         },
-        [getAuthHeaders, isAvailable, updateWallpaper, userId]
+        [isAvailable, updateWallpaper, userId]
     );
 
     const clearWallpaper = useCallback(async () => {
@@ -425,15 +401,13 @@ const useWallpaperController = (): WallpaperControls => {
         setIsBusy(true);
 
         try {
-            const headers = await getAuthHeaders();
-            if (revision.current !== currentRevision) {
-                return;
-            }
-            const response = await fetch(wallpaperApiPath, {
-                headers,
-                signal: AbortSignal.timeout(30_000),
-                method: 'DELETE',
-            });
+            const response = await fetch(
+                `${wallpaperApiPath}?${new URLSearchParams({ account: userId })}`,
+                {
+                    signal: AbortSignal.timeout(30_000),
+                    method: 'DELETE',
+                }
+            );
 
             if (!response.ok) {
                 await readWallpaperResponse(response);
@@ -458,7 +432,7 @@ const useWallpaperController = (): WallpaperControls => {
                 setIsBusy(false);
             }
         }
-    }, [getAuthHeaders, isAvailable, updateWallpaper, userId]);
+    }, [isAvailable, updateWallpaper, userId]);
 
     return {
         clearWallpaper,

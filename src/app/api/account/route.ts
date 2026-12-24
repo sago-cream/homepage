@@ -1,16 +1,13 @@
-import { ApiError, createApiErrorResponse } from '@/server/apiError';
-import { requireAuthenticatedRequest } from '@/server/auth';
+import { createApiErrorResponse } from '@/server/apiError';
+import { requireMatchingAccount } from '@/server/auth';
 import { getUserBookmarks } from '@/server/bookmarkStore';
 import { getUserKeybinds } from '@/server/keybindStore';
 import { getUserWallpaper } from '@/server/wallpaperStore';
 
 export const GET = async (request: Request): Promise<Response> => {
     try {
-        const auth = await requireAuthenticatedRequest();
+        const auth = await requireMatchingAccount(request);
         const { client, userId } = auth;
-        if (new URL(request.url).searchParams.get('account') !== userId) {
-            throw new ApiError('Account has changed.', 409);
-        }
         const [bookmarks, wallpaper, keybinds] = await Promise.allSettled([
             getUserBookmarks(client, userId),
             getUserWallpaper(client, userId),

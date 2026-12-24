@@ -244,15 +244,9 @@ const CoverContent: React.FC<CoverContentProps> = ({
 };
 
 const CoverWithRemoteBookmarks: React.FC<CoverProps> = (props) => {
-    const { getToken, isLoaded, isSignedIn, userId } = useHomepageAuth();
-    const bookmarkControls = useBookmarks({
-        auth: {
-            getToken,
-            isLoaded,
-            isSignedIn,
-            userId,
-        },
-    });
+    const auth = useHomepageAuth();
+    const { userId, isLoaded } = auth;
+    const bookmarkControls = useBookmarks({ auth });
 
     return (
         <AccountKeybindProvider accountId={userId} isLoaded={isLoaded}>

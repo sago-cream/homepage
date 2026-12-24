@@ -14,7 +14,6 @@ import { X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
 interface HomepageAuth {
-    getToken: () => Promise<string | undefined>;
     isLoaded: boolean;
     isSignedIn: boolean;
     openSignIn: () => void;
@@ -155,10 +154,6 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
     }, [supabase]);
     const value = useMemo<HomepageAuth>(
         () => ({
-            getToken: async () => {
-                await Promise.resolve();
-                return session ? session.access_token : undefined;
-            },
             isLoaded: session !== undefined,
             isSignedIn: Boolean(session),
             openSignIn,

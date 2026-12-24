@@ -23,3 +23,14 @@ export const requireAuthenticatedRequest =
 
         return { client, userId };
     };
+
+export async function requireMatchingAccount(
+    request: Request
+): Promise<AuthenticatedRequest> {
+    const auth = await requireAuthenticatedRequest();
+    // A queued edit may outlive the account that initiated it.
+    if (new URL(request.url).searchParams.get('account') !== auth.userId) {
+        throw new ApiError('Account has changed.', 409);
+    }
+    return auth;
+}

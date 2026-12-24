@@ -131,7 +131,6 @@ interface StoredBookmarkData {
 }
 
 interface BookmarkAuthState {
-    getToken: () => Promise<string | undefined>;
     isLoaded: boolean;
     isSignedIn: boolean | undefined;
     userId: null | string | undefined;
@@ -494,6 +493,12 @@ const readBookmarkResponse = async (
         );
     }
 
+    return parseBookmarkData(payload);
+};
+
+function parseBookmarkData(
+    payload: { categories?: unknown; trash?: unknown } | { error?: string }
+): BookmarkApiResponse {
     if (!('categories' in payload) || payload.categories === undefined) {
         return {};
     }
@@ -507,13 +512,12 @@ const readBookmarkResponse = async (
     }
 
     return { categories, trash };
-};
+}
 
 export const useBookmarks = (
     options: UseBookmarksOptions = {}
 ): BookmarkControls => {
     const hasAuth = options.auth !== undefined;
-    const getToken = options.auth?.getToken;
     const isAuthLoaded = options.auth?.isLoaded === true;
     const remoteUserId =
         isAuthLoaded &&
@@ -553,24 +557,6 @@ export const useBookmarks = (
         };
     }, [hasAuth, isAuthLoaded, remoteUserId]);
 
-    const getAuthHeaders = useCallback(async (): Promise<
-        Record<'Authorization', string> | undefined
-    > => {
-        if (getToken === undefined || remoteUserId === undefined) {
-            return undefined;
-        }
-
-        const token = await getToken();
-
-        if (typeof token !== 'string') {
-            return undefined;
-        }
-
-        return {
-            Authorization: `Bearer ${token}`,
-        };
-    }, [getToken, remoteUserId]);
-
     const saveRemoteBookmarkTree = useCallback(
         async (
             nextBookmarkTree: readonly BookmarkCategoryData[],
@@ -585,25 +571,23 @@ export const useBookmarks = (
             }
 
             try {
-                const headers = await getAuthHeaders();
-                if (!isCurrentSession()) {
-                    return false;
-                }
-                if (headers === undefined || remoteUserId === undefined) {
+                if (remoteUserId === undefined) {
                     throw new Error('Bookmark session is unavailable.');
                 }
 
-                const response = await fetch(bookmarkApiPath, {
-                    body: JSON.stringify({
-                        categories: nextBookmarkTree,
-                        trash: nextBookmarkTrash,
-                    }),
-                    headers: {
-                        ...headers,
-                        'Content-Type': 'application/json',
-                    },
-                    method: 'POST',
-                });
+                const response = await fetch(
+                    `${bookmarkApiPath}?${new URLSearchParams({ account: remoteUserId })}`,
+                    {
+                        body: JSON.stringify({
+                            categories: nextBookmarkTree,
+                            trash: nextBookmarkTrash,
+                        }),
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        method: 'POST',
+                    }
+                );
                 const payload = await readBookmarkResponse(response);
                 if (
                     !isCurrentSession() ||
@@ -647,7 +631,7 @@ export const useBookmarks = (
                 return false;
             }
         },
-        [getAuthHeaders, remoteUserId]
+        [remoteUserId]
     );
 
     const commitBookmarkTree = useCallback(
@@ -765,17 +749,9 @@ export const useBookmarks = (
 
         const loadRemoteBookmarkTree = async () => {
             try {
-                const headers = await getAuthHeaders();
-                if (headers === undefined) {
-                    return;
-                }
-
-                const response = await loadAccount(
-                    remoteUserId,
-                    'bookmarks',
-                    headers
+                const payload = parseBookmarkData(
+                    await loadAccount(remoteUserId, 'bookmarks')
                 );
-                const payload = await readBookmarkResponse(response);
 
                 if (
                     !isCurrent ||
@@ -828,8 +804,7 @@ export const useBookmarks = (
             isCurrent = false;
         };
     }, [
-        getAuthHeaders,
-        getToken,
+        options.auth,
         hasAuth,
         initialStoredData.categories,
         isAuthLoaded,
