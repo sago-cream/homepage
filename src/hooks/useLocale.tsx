@@ -24,7 +24,9 @@ function setLocale(locale: AppLocale) {
     writeStorageValue(localeStorageKey, locale);
     writePreferenceCookie(localeCookieName, locale);
     globalThis.document.documentElement.lang = locale;
-    for (const listener of listeners) {listener();}
+    for (const listener of listeners) {
+        listener();
+    }
 }
 
 function readLocale(): AppLocale {

@@ -18,7 +18,7 @@ mock.module('@/lib/supabase/server', () => ({
 const { requireMatchingAccount } = await import('./auth');
 
 const request = (query: string) =>
-    new Request(`https://example.org/api/bookmarks${  query}`, {
+    new Request(`https://example.org/api/bookmarks${query}`, {
         method: 'POST',
     });
 test('queued writes require the account that owns the current session', async () => {

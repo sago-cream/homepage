@@ -389,6 +389,8 @@ export const LocationContext = createContext<
 >(undefined);
 export function useLocationState(): ReturnType<typeof useTaiwanLocation> {
     const location = useContext(LocationContext);
-    if (!location) {throw new Error('Missing location provider.');}
+    if (!location) {
+        throw new Error('Missing location provider.');
+    }
     return location;
 }

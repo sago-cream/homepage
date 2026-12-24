@@ -23,7 +23,9 @@ function createLocationCache<T>() {
     return {
         read(key: string) {
             const entry = entries.get(key);
-            if (!entry) {return undefined;}
+            if (!entry) {
+                return undefined;
+            }
             if (Date.now() - entry.updatedAt > staleCacheMaxAgeMs) {
                 entries.delete(key);
                 return undefined;
@@ -31,7 +33,9 @@ function createLocationCache<T>() {
             return entry.value;
         },
         write(key: string, value: T | undefined) {
-            if (value === undefined) {return;}
+            if (value === undefined) {
+                return;
+            }
             entries.delete(key);
             if (entries.size >= maxCachedLocations) {
                 const [oldest] = entries.keys();

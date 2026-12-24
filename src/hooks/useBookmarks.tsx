@@ -684,7 +684,9 @@ export const useBookmarks = (
                 remoteSaveQueueRef.current = remoteSaveQueueRef.current.then(
                     async () => {
                         // Every queued save is a full snapshot. A newer edit supersedes it.
-                        if (saveOperation !== saveOperationRef.current) {return;}
+                        if (saveOperation !== saveOperationRef.current) {
+                            return;
+                        }
                         await saveRemoteBookmarkTree(
                             normalizedBookmarkTree,
                             normalizedBookmarkTrash,
