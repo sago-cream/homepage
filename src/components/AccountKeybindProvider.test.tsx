@@ -124,6 +124,45 @@ test('account keybinds synchronize, serialize saves and never switch into guest 
             JSON.parse(browser.localStorage.getItem(keybindStorageKey) ?? '[]')
         ).toEqual([guest]);
 
+        const accountKey = 'homepage.keybinds.user.a';
+        const stale = Promise.withResolvers<Response>();
+        reads.set('a', stale.promise);
+        browser.dispatchEvent(new browser.Event('focus'));
+        reads.delete('a');
+        await act(async () => {
+            browser.localStorage.setItem(accountKey, JSON.stringify([second]));
+            browser.dispatchEvent(
+                new browser.StorageEvent('storage', {
+                    key: accountKey,
+                    newValue: JSON.stringify([second]),
+                })
+            );
+            stale.resolve(Response.json({ keybinds: [first] }));
+            await Promise.resolve();
+        });
+        expect(controls.keybinds).toEqual([second]);
+        expect(
+            JSON.parse(browser.localStorage.getItem(accountKey) ?? '[]')
+        ).toEqual([second]);
+
+        const older = Promise.withResolvers<Response>();
+        reads.set('a', older.promise);
+        browser.dispatchEvent(new browser.Event('focus'));
+        reads.delete('a');
+        await act(async () => {
+            browser.dispatchEvent(new browser.Event('focus'));
+            await Promise.resolve();
+        });
+        expect(controls.keybinds).toEqual([first]);
+        await act(async () => {
+            older.resolve(Response.json({ keybinds: [updated] }));
+            await Promise.resolve();
+        });
+        expect(controls.keybinds).toEqual([first]);
+        expect(
+            JSON.parse(browser.localStorage.getItem(accountKey) ?? '[]')
+        ).toEqual([first]);
+
         delaySave = true;
         await act(async () => {
             controls.saveKeybinds([first]);
