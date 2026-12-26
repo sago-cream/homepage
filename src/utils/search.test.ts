@@ -94,3 +94,46 @@ test('slash commands use recorded keys when the IME leaves residual text', () =>
     expect(getSlashCommandResults('/launch!', '/launch')).toEqual([]);
     expect(getSlashCommandResults('/ㄠㄇㄧㄙㄏㄘx', '/')).toEqual([]);
 });
+
+test('top suggestions preserve ties and admit better late matches', () => {
+    const items = [
+        ...Array.from({ length: 7 }, (_, index) => ({
+            ...bookmark('Notes', 'Work'),
+            id: String(index),
+        })),
+        bookmark('Work project'),
+        bookmark('Work'),
+    ];
+    expect(getSearchResults(items, 'work', 'WORK').map(({ id }) => id)).toEqual(
+        ['Work', 'Work project', '0', '1']
+    );
+    expect(getSearchResults(items, 'work', '', items.length)).toEqual([
+        items[8],
+        items[7],
+        ...items.slice(0, 7),
+    ]);
+});
+
+test('path changes, word boundaries and fuzzy matches retain their ranks', () => {
+    const items = [
+        bookmark('B o x'),
+        bookmark('Inbox'),
+        bookmark('A box'),
+        bookmark('Notes', 'Box'),
+        bookmark('Unrelated'),
+        bookmark('Box'),
+    ];
+    expect(getSearchResults(items, 'box')).toEqual([
+        items[5],
+        items[3],
+        items[2],
+        items[1],
+    ]);
+    expect(getSearchResults(items, 'box', '', 10)).toEqual([
+        items[5],
+        items[3],
+        items[2],
+        items[1],
+        items[0],
+    ]);
+});
