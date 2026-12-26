@@ -32,6 +32,7 @@
     },
     "include": [
         "next-env.d.ts",
+        "e2e/fonts.cjs",
         ".next/types/**/*.ts",
         "**/*.ts",
         "**/*.tsx",

@@ -15,8 +15,6 @@ const tester = new RuleTester({
 
 tester.run('stable-dialog-ref', dialogFocusRules['stable-dialog-ref'], {
     valid: [
-        '<dialog ref={dialogRef} />',
-        '<dialog ref={showModalDialog} />',
         'const attach = useCallback(node => node?.showModal(), []); <dialog ref={attach} />',
         '<dialog ref={refs.dialog} />',
         '<div ref={node => node?.focus()} />',

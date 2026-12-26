@@ -462,20 +462,20 @@ test('cached bookmarks stay interactive while Settings code is delayed', async (
     const release = Promise.withResolvers<undefined>();
     const hydrationErrors: string[] = [];
     page.on('pageerror', (error) => hydrationErrors.push(error.message));
-    let held = false;
+    const held = Promise.withResolvers<undefined>();
     await page.route('**/_next/static/chunks/*.js*', async (route) => {
         // eslint-disable-next-line complete/no-object-any -- Playwright exposes an untyped JSON method. Only the script text is read.
         const response: APIResponse = await route.fetch();
         const script = await response.text();
         if (script.includes('settings-page-sidebar-button')) {
-            held = true;
+            held.resolve(undefined);
             await release.promise;
         }
         await route.fulfill({ response });
     });
     try {
         await page.goto('/', { waitUntil: 'commit' });
-        await expect.poll(() => held).toBe(true);
+        await held.promise;
         if (testInfo.project.name === 'mobile-chromium') {
             await page.getByRole('button', { name: 'Open bookmarks' }).tap();
             await expect(

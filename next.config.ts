@@ -21,6 +21,10 @@ const securityHeaders = [
 ] as const;
 
 const nextConfig: NextConfig = {
+    ...(process.env.HOMEPAGE_E2E === '1' && {
+        devIndicators: false,
+        experimental: { turbopackSourceMaps: false },
+    }),
     // Bundle the same shortcut and launch code into the static head, with no extra request.
     env: {
         HOMEPAGE_STARTUP_SCRIPT: buildSync({

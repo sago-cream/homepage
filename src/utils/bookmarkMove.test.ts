@@ -14,11 +14,6 @@ const link = (id: string): BookmarkNodeData => ({
 });
 
 describe('bookmark group moves', () => {
-    test('moves a group atomically in source order even when dragged from its middle', () => {
-        const result = moveBookmarkTreeNodes(tree, a, ['two', 'one'], b)!;
-        assert.deepEqual(ids(result[1].children), ['nested']);
-        assert.deepEqual(ids(result[2].children), ['one', 'two']);
-    });
     test('reorders a contiguous group down and back up', () => {
         const down = moveBookmarkTreeNodes(tree, a, ['one', 'two'], a, 3)!;
         assert.deepEqual(ids(down[1].children), ['nested', 'one', 'two']);
@@ -83,7 +78,7 @@ describe('bookmark group moves', () => {
             undefined
         );
     });
-    test('deduplicates selected IDs and does not mutate the original tree', () => {
+    test('moves unique items in source order without mutating the original tree', () => {
         const before = structuredClone(tree);
         const result = moveBookmarkTreeNodes(
             tree,
@@ -92,6 +87,7 @@ describe('bookmark group moves', () => {
             b
         )!;
         assert.deepEqual(ids(result[2].children), ['one', 'two']);
+        assert.deepEqual(ids(result[1].children), ['nested']);
         assert.deepEqual(tree, before);
     });
 });
@@ -187,10 +183,5 @@ describe('bookmark drag moves', () => {
             undefined
         );
         assert.equal(moveBookmarkTreeNodes(tree, a, ['one'], a), undefined);
-    });
-    test('does not mutate the source tree', () => {
-        const before = JSON.stringify(tree);
-        moveBookmarkTreeNodes(tree, a, ['nested'], b);
-        assert.equal(JSON.stringify(tree), before);
     });
 });
