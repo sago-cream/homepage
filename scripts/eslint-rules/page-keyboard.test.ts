@@ -9,6 +9,7 @@ new RuleTester().run('page-keyboard', pageKeyboardRule, {
     valid: [
         "input.addEventListener('keydown', handle)",
         "window.addEventListener('resize', handle)",
+        "document.addEventListener('pointerdown', handle)",
     ],
     invalid: [
         "addEventListener('keydown', handle)",
