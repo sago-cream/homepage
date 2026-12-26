@@ -314,5 +314,11 @@ test('only requests the stored location on startup', async () => {
     browser.localStorage.setItem('homepage_location_id', otherLocation.id);
     await render();
     expect(consumers[0].location.selectedLocation.id).toBe(otherLocation.id);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+        `/api/weather?lat=${otherLocation.lat}&lon=${otherLocation.lon}`
+    );
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+        `/api/aqi?site=${encodeURIComponent(otherLocation.aqiSiteName)}`
+    );
     expect(globalThis.fetch).toHaveBeenCalledTimes(2);
 });

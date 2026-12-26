@@ -374,3 +374,61 @@ test('a session switch selects its cache immediately and a late refresh cannot c
     expect(readCache('user-a').categories?.[0]?.id).toBe('work');
     expect(browser.localStorage.getItem(key)).toBe('user-b');
 });
+
+test('editing across categories commits only when both paths exist', async () => {
+    authenticated = false;
+    const link = {
+        id: 'docs',
+        type: 'link',
+        title: 'Docs',
+        url: 'https://example.com/',
+    };
+    const key = 'homepage.bookmarks';
+    browser.localStorage.setItem(
+        key,
+        JSON.stringify({
+            categories: [
+                { ...category, children: [link] },
+                { ...category, id: 'other', category: 'Other' },
+            ],
+            trash: [],
+        })
+    );
+    await render();
+    const original = browser.localStorage.getItem(key);
+    const edit = { title: 'Edited', url: link.url };
+    await act(async () => {
+        expect(
+            controls.updateBookmarkInLocation(
+                { categoryIndex: 0 },
+                link.id,
+                edit,
+                { categoryIndex: 1, folderPath: ['removed'] }
+            )
+        ).toBe(false);
+        expect(
+            controls.updateBookmarkInLocation(
+                { categoryIndex: 0, folderPath: ['removed'] },
+                link.id,
+                edit,
+                { categoryIndex: 1 }
+            )
+        ).toBe(false);
+    });
+    expect(browser.localStorage.getItem(key)).toBe(original);
+    expect(controls.bookmarkTree[0].links).toMatchObject([link]);
+    await act(async () => {
+        expect(
+            controls.updateBookmarkInLocation(
+                { categoryIndex: 0 },
+                link.id,
+                edit,
+                { categoryIndex: 1 }
+            )
+        ).toBe(true);
+    });
+    expect(controls.bookmarkTree[0].links).toEqual([]);
+    expect(controls.bookmarkTree[1].links).toMatchObject([
+        { ...link, ...edit },
+    ]);
+});

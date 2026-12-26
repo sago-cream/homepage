@@ -224,8 +224,10 @@ function SignedInKeybinds({
         }
         let active = true;
         const mountedVersion = version.current;
+        let refreshVersion = 0;
         const onFocus = () => {
-            const currentVersion = version.current;
+            refreshVersion++;
+            const requestVersion = refreshVersion;
             const refresh = async () => {
                 try {
                     const data = await readAccountKeybinds(
@@ -234,7 +236,11 @@ function SignedInKeybinds({
                             signal: controllerRef.current?.signal,
                         })
                     );
-                    if (active && currentVersion === version.current) {
+                    if (
+                        active &&
+                        mountedVersion === version.current &&
+                        requestVersion === refreshVersion
+                    ) {
                         setKeybinds(data);
                         writeStorageValue(storageKey, JSON.stringify(data));
                     }
@@ -256,6 +262,7 @@ function SignedInKeybinds({
             try {
                 const data = validateKeybindPayload(JSON.parse(event.newValue));
                 if (data) {
+                    refreshVersion++;
                     setKeybinds(data);
                 }
             } catch {
