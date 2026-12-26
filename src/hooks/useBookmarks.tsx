@@ -7,7 +7,10 @@ import type {
     BookmarkNodeData,
     BookmarkTrashItemData,
 } from '@/types/bookmarks';
-import { moveBookmarkTreeNodes } from '@/utils/bookmarkMove';
+import {
+    moveBookmarkTreeNodes,
+    updateNodesAtFolderPath,
+} from '@/utils/bookmarkMove';
 import {
     coerceBookmarkTrash,
     coerceBookmarkTree,
@@ -358,48 +361,6 @@ const getFolderAtPath = (
     return folderPath.length === 1 || folder === undefined
         ? folder
         : getFolderAtPath(folder.children, folderPath.slice(1));
-};
-
-const updateNodesAtFolderPath = (
-    nodes: readonly BookmarkNodeData[],
-    folderPath: readonly string[],
-    updateNodes: (
-        nodes: readonly BookmarkNodeData[]
-    ) => BookmarkNodeData[] | undefined
-): BookmarkNodeData[] | undefined => {
-    if (folderPath.length === 0) {
-        return updateNodes(nodes);
-    }
-
-    const folderId = folderPath[0];
-    const remainingPath = folderPath.slice(1);
-
-    for (const [nodeIndex, node] of nodes.entries()) {
-        if (node.type !== 'folder' || node.id !== folderId) {
-            continue;
-        }
-
-        const nextChildren = updateNodesAtFolderPath(
-            node.children,
-            remainingPath,
-            updateNodes
-        );
-
-        if (nextChildren === undefined) {
-            return undefined;
-        }
-
-        return nodes.map((currentNode, currentIndex) =>
-            currentIndex === nodeIndex
-                ? {
-                      ...node,
-                      children: nextChildren,
-                  }
-                : currentNode
-        );
-    }
-
-    return undefined;
 };
 
 const updateFolderAtPath = (
