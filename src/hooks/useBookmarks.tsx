@@ -1177,124 +1177,71 @@ export const useBookmarks = (
             const title = normalizeInputText(bookmarkInput.title);
             const url = bookmarkInput.url.trim();
             const sourceCategory = bookmarkTree.at(location.categoryIndex);
-            const targetCategory = bookmarkTree.at(nextLocation.categoryIndex);
-            const bookmark = sourceCategory?.links.find(
-                (linkData) => linkData.id === bookmarkId
-            );
-
             if (
+                location.categoryIndex < 0 ||
+                !sourceCategory ||
                 title === '' ||
-                url === '' ||
-                sourceCategory === undefined ||
-                (nextLocation.categoryIndex !== -1 &&
-                    targetCategory === undefined) ||
-                bookmark === undefined
+                url === ''
+            ) {
+                return false;
+            }
+            const match = findBookmarkNode(sourceCategory.children, bookmarkId);
+            const sourcePath = normalizeFolderPath(location);
+            if (
+                !match ||
+                !sourcePath.every((id, index) => id === match.folderPath[index])
             ) {
                 return false;
             }
 
-            const sourceFolderPath = normalizeFolderPath(location);
-            const targetFolderPath = normalizeFolderPath(nextLocation);
-            const nextBookmark = {
-                ...bookmark,
-                title,
-                url,
+            const targetPath = normalizeFolderPath(nextLocation);
+            const nextBookmark = { ...match.bookmark, title, url };
+            if (
+                location.categoryIndex === nextLocation.categoryIndex &&
+                sourcePath.length === targetPath.length &&
+                sourcePath.every((id, index) => id === targetPath[index])
+            ) {
+                return updateBookmarkLocation(location, (nodes) =>
+                    updateBookmarkNodes(nodes, bookmarkId, nextBookmark)
+                );
+            }
+
+            const sourceChildren = updateNodesAtFolderPath(
+                sourceCategory.children,
+                sourcePath,
+                (nodes) => deleteBookmarkNodes(nodes, bookmarkId)
+            );
+            if (!sourceChildren) {
+                return false;
+            }
+            const nextTree = [...bookmarkTree];
+            nextTree[location.categoryIndex] = {
+                ...sourceCategory,
+                children: sourceChildren,
             };
-
             if (nextLocation.categoryIndex === -1) {
-                const sourceChildren = updateNodesAtFolderPath(
-                    sourceCategory.children,
-                    sourceFolderPath,
-                    (nodes) => deleteBookmarkNodes(nodes, bookmarkId)
-                );
-                if (sourceChildren === undefined) {
-                    return false;
-                }
-
-                const withoutBookmark = bookmarkTree.map(
-                    (categoryData, currentIndex) =>
-                        currentIndex === location.categoryIndex
-                            ? { ...categoryData, children: sourceChildren }
-                            : categoryData
-                );
                 return commitBookmarkTree(
-                    replaceBookmarkRootNodes(withoutBookmark, [
-                        ...getBookmarkRootNodes(withoutBookmark),
+                    replaceBookmarkRootNodes(nextTree, [
+                        ...getBookmarkRootNodes(nextTree),
                         nextBookmark,
                     ])
                 );
             }
 
-            if (
-                location.categoryIndex === nextLocation.categoryIndex &&
-                sourceFolderPath.join('\n') === targetFolderPath.join('\n')
-            ) {
-                return updateBookmarkLocation(
-                    location,
-                    (nodes): BookmarkNodeData[] =>
-                        updateBookmarkNodes(nodes, bookmarkId, nextBookmark)
-                );
+            const target = nextTree.at(nextLocation.categoryIndex);
+            if (nextLocation.categoryIndex < 0 || !target) {
+                return false;
             }
-
-            const nextBookmarkTree = bookmarkTree.map(
-                (categoryData, currentIndex) => {
-                    if (
-                        currentIndex !== location.categoryIndex &&
-                        currentIndex !== nextLocation.categoryIndex
-                    ) {
-                        return categoryData;
-                    }
-
-                    if (location.categoryIndex === nextLocation.categoryIndex) {
-                        const withoutBookmark = updateNodesAtFolderPath(
-                            categoryData.children,
-                            sourceFolderPath,
-                            (nodes) => deleteBookmarkNodes(nodes, bookmarkId)
-                        );
-
-                        if (withoutBookmark === undefined) {
-                            return categoryData;
-                        }
-
-                        const withBookmark = updateNodesAtFolderPath(
-                            withoutBookmark,
-                            targetFolderPath,
-                            (nodes) => [...nodes, nextBookmark]
-                        );
-
-                        return {
-                            ...categoryData,
-                            children: withBookmark ?? categoryData.children,
-                        };
-                    }
-
-                    if (currentIndex === location.categoryIndex) {
-                        const nextChildren = updateNodesAtFolderPath(
-                            categoryData.children,
-                            sourceFolderPath,
-                            (nodes) => deleteBookmarkNodes(nodes, bookmarkId)
-                        );
-
-                        return {
-                            ...categoryData,
-                            children: nextChildren ?? categoryData.children,
-                        };
-                    }
-
-                    const nextChildren = updateNodesAtFolderPath(
-                        categoryData.children,
-                        targetFolderPath,
-                        (nodes) => [...nodes, nextBookmark]
-                    );
-
-                    return {
-                        ...categoryData,
-                        children: nextChildren ?? categoryData.children,
-                    };
-                }
+            const children = updateNodesAtFolderPath(
+                target.children,
+                targetPath,
+                (nodes) => [...nodes, nextBookmark]
             );
-
-            return commitBookmarkTree(nextBookmarkTree);
+            if (!children) {
+                return false;
+            }
+            nextTree[nextLocation.categoryIndex] = { ...target, children };
+            return commitBookmarkTree(nextTree);
         },
         [bookmarkTree, commitBookmarkTree, updateBookmarkLocation]
     );
