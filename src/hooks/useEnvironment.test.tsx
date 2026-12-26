@@ -191,7 +191,6 @@ test('blocked storage preserves fetched data, manual location selection, and loc
         consumers[0].locale.setLocale('zh-TW');
     });
     expect(consumers[0].location.selectedLocation.id).toBe(otherLocation.id);
-    expect(consumers[0].location.selectedLocation.id).toBe(otherLocation.id);
     expect(consumers[0].locale.locale).toBe('zh-TW');
     expect(consumers[0].weather.isLoading).toBe(false);
     expect(consumers[0].aqi.isLoading).toBe(false);

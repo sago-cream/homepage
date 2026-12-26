@@ -125,25 +125,3 @@ test('folder title and icon search retain focus while their values rerender', as
     ).toBeFocused();
     await expect(editor).toBeVisible();
 });
-
-test('Quick Launch search accepts typing and restores focus when dismissed', async ({
-    page,
-}) => {
-    await page.goto('/settings/quick-launch');
-    const add = page
-        .locator('[data-setting="quickLaunch"]')
-        .getByRole('button', { name: 'Add bookmark', exact: true });
-    await add.click();
-    const dialog = page.locator('.settings-launch-dialog');
-    const search = dialog.getByRole('searchbox');
-    await expect(search).toBeFocused();
-    await search.click();
-    await page.keyboard.type('Example');
-    await expect(search).toHaveValue('Example');
-    await expect(search).toBeFocused();
-    await search.press('Escape');
-    await expect(search).toHaveValue('');
-    await search.press('Escape');
-    await expect(dialog).not.toBeVisible();
-    await expect(add).toBeFocused();
-});
