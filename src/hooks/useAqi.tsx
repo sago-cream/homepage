@@ -131,11 +131,7 @@ export const useAqi = (
             allowStale: true,
         });
 
-        if (staleCached === undefined) {
-            setAqi(undefined);
-        } else {
-            setAqi(staleCached);
-        }
+        setAqi(staleCached);
 
         fetchAqi().catch(console.error);
         return undefined;

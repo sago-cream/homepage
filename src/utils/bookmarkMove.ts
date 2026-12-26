@@ -31,7 +31,7 @@ const getNodesAtFolderPath = (
         : getNodesAtFolderPath(folder.children, folderPath.slice(1));
 };
 
-const updateNodesAtFolderPath = (
+export const updateNodesAtFolderPath = (
     nodes: readonly BookmarkNodeData[],
     folderPath: readonly string[],
     updateNodes: (
