@@ -98,18 +98,18 @@ const getTextSearchScore = (
         return 1 + source.length / 100;
     }
 
-    const wordStartIndex = source
-        .split(/\s+/)
-        .findIndex((word) => word.startsWith(query));
-
-    if (wordStartIndex !== -1) {
-        return 2 + wordStartIndex / 100;
-    }
-
     if (includesIndex !== -1) {
-        return 3 + includesIndex / 100;
+        const wordStartIndex = source
+            .split(/\s+/)
+            .findIndex((word) => word.startsWith(query));
+        return wordStartIndex === -1
+            ? 3 + includesIndex / 100
+            : 2 + wordStartIndex / 100;
     }
 
+    if (!source.includes(query[0])) {
+        return undefined;
+    }
     let queryIndex = 0;
     for (const char of source) {
         if (char === query[queryIndex]) {
@@ -147,38 +147,13 @@ const getBestTextSearchScore = (
     return bestScore;
 };
 
-const getSearchScore = (
-    source: string,
-    query: string,
-    keySequence: string
-): number | undefined => {
-    const normalizedSource = source.toLowerCase();
-    const normalizedQuery = query.toLowerCase();
-    const normalizedKeySequence = keySequence.toLowerCase();
+interface ScoredLink {
+    item: LinkItem;
+    score: number;
+}
 
-    return getBestTextSearchScore(normalizedSource, [
-        normalizedQuery,
-        normalizedKeySequence ||
-            (getLatinKeySequenceAlias(normalizedQuery) ?? ''),
-    ]);
-};
-
-const getLinkItemSearchScore = (
-    item: LinkItem,
-    query: string,
-    keySequence: string
-): number | undefined => {
-    const titleScore = getSearchScore(item.title, query, keySequence);
-    const pathScore = getSearchScore(item.pathLabel, query, keySequence);
-
-    if (titleScore === undefined) {
-        return pathScore === undefined ? undefined : pathScore + 2;
-    }
-
-    return pathScore === undefined
-        ? titleScore
-        : Math.min(titleScore, pathScore + 2);
-};
+const compareLinks = (a: ScoredLink, b: ScoredLink): number =>
+    a.score - b.score || a.item.title.localeCompare(b.item.title);
 
 export const getSearchResults = (
     items: readonly LinkItem[],
@@ -191,25 +166,59 @@ export const getSearchResults = (
         return [];
     }
 
-    return items
-        .map((item) => ({
-            item,
-            score: getLinkItemSearchScore(
-                item,
-                trimmedQuery,
-                keySequence.trim()
-            ),
-        }))
-        .filter(
-            (result): result is { item: LinkItem; score: number } =>
-                result.score !== undefined
-        )
-        .toSorted(
-            (a, b) =>
-                a.score - b.score || a.item.title.localeCompare(b.item.title)
-        )
-        .slice(0, maxResults)
-        .map(({ item }) => item);
+    const normalized = trimmedQuery.toLowerCase();
+    const alias =
+        keySequence.trim().toLowerCase() ||
+        getLatinKeySequenceAlias(normalized);
+    const queries =
+        alias && alias !== normalized ? [normalized, alias] : [normalized];
+    const matches: ScoredLink[] = [];
+    let previousPath: string | undefined;
+    let pathScore: number | undefined;
+    for (const item of items) {
+        // Adjacent bookmarks in the same folder share a label.
+        if (item.pathLabel !== previousPath) {
+            previousPath = item.pathLabel;
+            pathScore = getBestTextSearchScore(
+                previousPath.toLowerCase(),
+                queries
+            );
+        }
+        const titleScore = getBestTextSearchScore(
+            item.title.toLowerCase(),
+            queries
+        );
+        if (titleScore === undefined && pathScore === undefined) {
+            continue;
+        }
+        const score = Math.min(
+            titleScore ?? Infinity,
+            (pathScore ?? Infinity) + 2
+        );
+        const match = { item, score };
+        // Settings needs all matches. Only bound the homepage's four suggestions.
+        if (maxResults !== maxSearchResults) {
+            matches.push(match);
+            continue;
+        }
+        let index = matches.length;
+        while (index > 0 && compareLinks(match, matches[index - 1]) < 0) {
+            index--;
+        }
+        if (index < maxSearchResults) {
+            matches.splice(index, 0, match);
+            if (matches.length > maxSearchResults) {
+                matches.pop();
+            }
+        }
+    }
+    if (maxResults !== maxSearchResults) {
+        return matches
+            .toSorted(compareLinks)
+            .slice(0, maxResults)
+            .map(({ item }) => item);
+    }
+    return matches.map(({ item }) => item);
 };
 
 export const getGoogleSearchUrl = (value: string): string =>
