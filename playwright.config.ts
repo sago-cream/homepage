@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
@@ -8,7 +9,7 @@ export default defineConfig({
     timeout: 60_000,
     use: {
         baseURL: 'http://localhost:3100',
-        trace: 'retain-on-failure',
+        screenshot: 'only-on-failure',
     },
     projects: [
         { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
@@ -16,6 +17,9 @@ export default defineConfig({
     ],
     webServer: {
         command: 'bun run dev --hostname localhost --port 3100',
+        env: {
+            NEXT_FONT_GOOGLE_MOCKED_RESPONSES: path.resolve('e2e/fonts.cjs'),
+        },
         url: 'http://localhost:3100',
         reuseExistingServer: !process.env.CI,
     },
