@@ -22,11 +22,24 @@ test('new imports start with empty Quick Launch and support an optional daily re
     await page.goto('/settings/quick-launch');
     const section = page.locator('[data-setting="quickLaunch"]');
     await expect(section.getByText('No Quick Launch bookmarks')).toBeVisible();
-    await section.getByRole('button', { name: 'Add bookmark' }).click();
+    const add = section.getByRole('button', { name: 'Add bookmark' });
+    await add.click();
     const dialog = page.locator('.settings-launch-dialog');
-    await dialog.getByRole('searchbox').fill('Supercell Store');
+    const search = dialog.getByRole('searchbox');
+    await expect(search).toBeFocused();
+    await page.keyboard.type('Supercell Store');
+    await expect(search).toHaveValue('Supercell Store');
+    await expect(search).toBeFocused();
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+    await search.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(add).toBeFocused();
+
+    await add.click();
+    await search.fill('Supercell Store');
     await dialog.getByRole('button', { name: /Supercell Store/ }).click();
-    await dialog.getByRole('searchbox').fill('GitHub');
+    await search.fill('GitHub');
     await dialog.getByRole('button', { name: /GitHub/ }).click();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     const storeRow = section
