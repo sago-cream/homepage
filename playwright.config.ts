@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
+const baseURL = 'http://localhost:3100';
+
 export default defineConfig({
     testDir: './e2e',
     testMatch: '**/*.e2e.ts',
@@ -8,7 +10,16 @@ export default defineConfig({
     workers: 2,
     timeout: 60_000,
     use: {
-        baseURL: 'http://localhost:3100',
+        baseURL,
+        storageState: {
+            cookies: [],
+            origins: [
+                {
+                    origin: baseURL,
+                    localStorage: [{ name: 'animation-mode', value: 'skip' }],
+                },
+            ],
+        },
         screenshot: 'only-on-failure',
     },
     projects: [
@@ -18,9 +29,10 @@ export default defineConfig({
     webServer: {
         command: 'bun run dev --hostname localhost --port 3100',
         env: {
+            HOMEPAGE_E2E: '1',
             NEXT_FONT_GOOGLE_MOCKED_RESPONSES: path.resolve('e2e/fonts.cjs'),
         },
-        url: 'http://localhost:3100',
+        url: baseURL,
         reuseExistingServer: !process.env.CI,
     },
 });
