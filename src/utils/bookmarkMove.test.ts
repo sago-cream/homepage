@@ -163,6 +163,13 @@ describe('bookmark drag moves', () => {
             false
         );
     });
+    test('moving a nested folder preserves the source tree and its children', () => {
+        const before = structuredClone(tree);
+        const result = moveBookmarkTreeNodes(tree, a, ['nested'], b)!;
+        assert.deepEqual(tree, before);
+        assert.deepEqual(ids(result[1].children), ['one', 'two']);
+        assert.deepEqual(result[2].children, [before[1].children[2]]);
+    });
     test('reorders root folders', () => {
         const result = moveBookmarkTreeNodes(tree, root, ['b'], root, 1)!;
         assert.deepEqual(ids(getBookmarkRootNodes(result)), ['root', 'b', 'a']);
