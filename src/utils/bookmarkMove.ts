@@ -4,8 +4,8 @@ import type {
     BookmarkNodeData,
 } from '@/types/bookmarks';
 import {
+    getBookmarkRootCategoryIndex,
     getBookmarkRootNodes,
-    isBookmarkRootCategory,
     replaceBookmarkRootNodes,
 } from './bookmarks';
 
@@ -81,6 +81,7 @@ export const moveBookmarkTreeNodes = (
     destinationIndex?: number
 ): BookmarkCategoryData[] | undefined => {
     const rootNodes = getBookmarkRootNodes(bookmarkTree);
+    const rootIndex = getBookmarkRootCategoryIndex(bookmarkTree);
     const toRootPath = (
         location: BookmarkLocationInput
     ): string[] | undefined => {
@@ -92,7 +93,7 @@ export const moveBookmarkTreeNodes = (
             return undefined;
         }
         return [
-            ...(isBookmarkRootCategory(category) ? [] : [category.id]),
+            ...(location.categoryIndex === rootIndex ? [] : [category.id]),
             ...(location.folderPath ?? []),
         ];
     };

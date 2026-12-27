@@ -13,19 +13,24 @@ const rootWrapperFolderNames = new Set(['bookmarks', 'favorites']);
 
 export const bookmarkRootCategoryId = 'bookmark-root';
 
-export const isBookmarkRootCategory = (
-    category: BookmarkCategoryData
-): boolean =>
-    category.id === bookmarkRootCategoryId ||
-    category.category.trim().toLowerCase() ===
-        defaultCategoryName.toLowerCase();
+const importedRootCategoryId = 'imported-root-category';
+
+// A display name alone cannot distinguish a legacy root from a user folder.
+export const getBookmarkRootCategoryIndex = (
+    tree: readonly BookmarkCategoryData[]
+): number => {
+    const index = tree.findIndex(({ id }) => id === bookmarkRootCategoryId);
+    return index === -1
+        ? tree.findIndex(({ id }) => id === importedRootCategoryId)
+        : index;
+};
 
 export const getBookmarkRootNodes = (
     bookmarkTree: readonly BookmarkCategoryData[]
 ): BookmarkNodeData[] => {
-    const rootCategory = bookmarkTree.find(isBookmarkRootCategory);
+    const rootIndex = getBookmarkRootCategoryIndex(bookmarkTree);
     const categories = bookmarkTree
-        .filter((category) => !isBookmarkRootCategory(category))
+        .filter((_, index) => index !== rootIndex)
         .map(
             (category): BookmarkFolderData => ({
                 children: category.children,
@@ -36,14 +41,16 @@ export const getBookmarkRootNodes = (
             })
         );
 
-    return [...(rootCategory?.children ?? []), ...categories];
+    return rootIndex === -1
+        ? categories
+        : [...bookmarkTree[rootIndex].children, ...categories];
 };
 
 export const replaceBookmarkRootNodes = (
     bookmarkTree: readonly BookmarkCategoryData[],
     nodes: readonly BookmarkNodeData[]
 ): BookmarkCategoryData[] => {
-    const existingRoot = bookmarkTree.find(isBookmarkRootCategory);
+    const rootIndex = getBookmarkRootCategoryIndex(bookmarkTree);
     const rootLinks = nodes.filter(isBookmarkLink);
     const categories = nodes.filter(isBookmarkFolder).map(
         (folder): BookmarkCategoryData => ({
@@ -55,17 +62,23 @@ export const replaceBookmarkRootNodes = (
         })
     );
 
+    // Keep the root marker if dropping it would turn a visible imported folder into the root.
+    if (
+        rootLinks.length === 0 &&
+        !categories.some(({ id }) => id === importedRootCategoryId)
+    ) {
+        return categories;
+    }
     return [
-        ...(rootLinks.length === 0
-            ? []
-            : [
-                  {
-                      category: defaultCategoryName,
-                      children: rootLinks,
-                      id: existingRoot?.id ?? bookmarkRootCategoryId,
-                      links: rootLinks,
-                  },
-              ]),
+        {
+            category: defaultCategoryName,
+            children: rootLinks,
+            id:
+                rootIndex === -1
+                    ? bookmarkRootCategoryId
+                    : bookmarkTree[rootIndex].id,
+            links: rootLinks,
+        },
         ...categories,
     ];
 };
@@ -679,7 +692,7 @@ export const parseBrowserBookmarks = (html: string): BookmarkCategoryData[] => {
         categories.unshift({
             category: defaultCategoryName,
             children: directLinks,
-            id: 'imported-root-category',
+            id: importedRootCategoryId,
             links: [],
         });
     }
@@ -693,7 +706,7 @@ export const parseBrowserBookmarks = (html: string): BookmarkCategoryData[] => {
             categories.push({
                 category: defaultCategoryName,
                 children: links,
-                id: 'imported-root-category',
+                id: importedRootCategoryId,
                 links: [],
             });
         }

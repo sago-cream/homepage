@@ -4,7 +4,12 @@ import { describe, test } from 'node:test';
 
 import type { BookmarkCategoryData, BookmarkNodeData } from '@/types/bookmarks';
 import { moveBookmarkTreeNodes } from './bookmarkMove';
-import { bookmarkRootCategoryId, getBookmarkRootNodes } from './bookmarks';
+import {
+    bookmarkRootCategoryId,
+    coerceBookmarkTree,
+    getBookmarkRootNodes,
+    storedCategories,
+} from './bookmarks';
 
 const link = (id: string): BookmarkNodeData => ({
     id,
@@ -191,4 +196,46 @@ describe('bookmark drag moves', () => {
         );
         assert.equal(moveBookmarkTreeNodes(tree, a, ['one'], a), undefined);
     });
+});
+
+test('promoting a Bookmarks folder survives an unrelated move and reload', () => {
+    const original = structuredClone(tree);
+    original[1].children[2].title = 'Bookmarks';
+    const promoted = moveBookmarkTreeNodes(original, a, ['nested'], root)!;
+    const moved = moveBookmarkTreeNodes(promoted, a, ['one'], b)!;
+    const reloaded = coerceBookmarkTree(storedCategories(moved))!;
+    assert.deepEqual(ids(getBookmarkRootNodes(reloaded)), [
+        'root',
+        'a',
+        'b',
+        'nested',
+    ]);
+    assert.deepEqual(ids(reloaded[3].children), ['three']);
+    assert.deepEqual(ids(reloaded[2].children), ['one']);
+    const intoFolder = moveBookmarkTreeNodes(reloaded, b, ['one'], {
+        categoryIndex: 3,
+    })!;
+    assert.deepEqual(ids(intoFolder[3].children), ['three', 'one']);
+});
+
+test('emptying the root keeps a colliding imported folder intact', () => {
+    const imported = {
+        ...tree[0],
+        id: 'imported-root-category',
+        children: [link('imported')],
+    };
+    const moved = moveBookmarkTreeNodes(
+        [...tree, imported],
+        root,
+        ['root'],
+        b
+    )!;
+    const reloaded = coerceBookmarkTree(storedCategories(moved))!;
+    assert.deepEqual(ids(getBookmarkRootNodes(reloaded)), [
+        'a',
+        'b',
+        imported.id,
+    ]);
+    assert.deepEqual(ids(reloaded[3].children), ['imported']);
+    assert.deepEqual(ids(reloaded[2].children), ['root']);
 });
