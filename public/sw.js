@@ -93,7 +93,10 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (url.pathname.startsWith('/_next/static/')) {
+    if (
+        url.pathname.startsWith('/_next/static/') ||
+        /^\/fonts\/quicksand-v\d+-[a-z-]+\.woff2$/.test(url.pathname)
+    ) {
         event.respondWith(
             caches
                 .open(CACHE_NAME)
