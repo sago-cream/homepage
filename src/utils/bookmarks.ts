@@ -666,7 +666,10 @@ export const parseBrowserBookmarks = (html: string): BookmarkCategoryData[] => {
             ? []
             : (() => {
                   const nodes = parseList(rootList);
-                  return nodes.length === 1 && isRootWrapperFolder(nodes[0])
+                  // Homepage exports contain the actual root, even with a single folder.
+                  return rootList.dataset.homepageRoot !== '1' &&
+                      nodes.length === 1 &&
+                      isRootWrapperFolder(nodes[0])
                       ? nodes[0].children
                       : nodes;
               })();
@@ -765,21 +768,14 @@ export const serializeBrowserBookmarks = (
         '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">',
         '<TITLE>Bookmarks</TITLE>',
         '<H1>Bookmarks</H1>',
-        '<DL><p>',
+        '<DL data-homepage-root="1"><p>',
+        ...serializeBookmarkNodes(
+            getBookmarkRootNodes(normalizedBookmarkTree),
+            timestamp,
+            1
+        ),
+        '</DL><p>',
     ];
-
-    for (const categoryData of normalizedBookmarkTree) {
-        lines.push(
-            `    <DT><H3 ADD_DATE="${timestamp}" LAST_MODIFIED="${timestamp}">${escapeHtml(
-                categoryData.category
-            )}</H3>`,
-            '    <DL><p>',
-            ...serializeBookmarkNodes(categoryData.children, timestamp, 2),
-            '    </DL><p>'
-        );
-    }
-
-    lines.push('</DL><p>');
 
     return `${lines.join('\n')}\n`;
 };
