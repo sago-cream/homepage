@@ -98,3 +98,54 @@ test('stored categories omit the flat index and rebuild it from nested links', (
         [link]
     );
 });
+
+test('root saves preserve same-name folders regardless of order or root origin', () => {
+    const folder = {
+        ...bookmarkTree[1],
+        category: 'bOoKMaRKs',
+        children: [{ ...bookmarkTree[0].children[0], id: 'inside' }],
+    };
+    for (const id of [bookmarkRootCategoryId, 'imported-root-category']) {
+        const root = { ...bookmarkTree[0], id };
+        for (const tree of [
+            [root, folder],
+            [folder, root],
+        ]) {
+            const nodes = getBookmarkRootNodes(tree);
+            assert.deepEqual(
+                nodes.map((node) => node.id),
+                ['root-link', 'reading']
+            );
+            const saved = replaceBookmarkRootNodes(tree, nodes);
+            assert.deepEqual(
+                storedCategories(saved),
+                storedCategories([root, folder])
+            );
+        }
+    }
+    const ambiguous = [folder, { ...folder, id: 'other', children: [] }];
+    assert.deepEqual(
+        storedCategories(
+            replaceBookmarkRootNodes(ambiguous, getBookmarkRootNodes(ambiguous))
+        ),
+        storedCategories(ambiguous)
+    );
+});
+
+test('an explicit root takes precedence without dropping a legacy import', () => {
+    const imported = {
+        ...bookmarkTree[0],
+        id: 'imported-root-category',
+        children: [{ ...bookmarkTree[0].children[0], id: 'imported' }],
+    };
+    const tree = [imported, bookmarkTree[0]];
+    const nodes = getBookmarkRootNodes(tree);
+    assert.deepEqual(
+        nodes.map(({ id }) => id),
+        ['root-link', imported.id]
+    );
+    assert.deepEqual(
+        storedCategories(replaceBookmarkRootNodes(tree, nodes)),
+        storedCategories([bookmarkTree[0], imported])
+    );
+});

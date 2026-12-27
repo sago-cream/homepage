@@ -1,6 +1,6 @@
 import type { BookmarkCategoryData, BookmarkNodeData } from '@/types/bookmarks';
 import type { BookmarkLocation } from './bookmarkNavigation';
-import { isBookmarkRootCategory } from './bookmarks';
+import { getBookmarkRootCategoryIndex } from './bookmarks';
 
 export interface BookmarkRouteState {
     location: BookmarkLocation;
@@ -41,8 +41,9 @@ const findLocation = (
     if (!folderId) {
         return undefined;
     }
+    const rootIndex = getBookmarkRootCategoryIndex(tree);
     for (const [categoryIndex, category] of tree.entries()) {
-        if (category.id === folderId && !isBookmarkRootCategory(category)) {
+        if (category.id === folderId && categoryIndex !== rootIndex) {
             return { categoryIndex, folderPath: [] };
         }
         const folderPath = findFolderPath(category.children, folderId);

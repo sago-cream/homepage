@@ -120,3 +120,18 @@ describe('bookmark deep links', () => {
         });
     });
 });
+
+test('a folder named Bookmarks remains addressable beside the root', () => {
+    const folders = [
+        { ...tree[0], category: 'Bookmarks' },
+        { ...tree[1], id: 'bookmark-root', category: 'Bookmarks' },
+    ];
+    expect(
+        readBookmarkRoute(folders, new URLSearchParams('folder=work'))
+            .selectedLocation
+    ).toEqual(work);
+    expect(
+        readBookmarkRoute(folders, new URLSearchParams('folder=bookmark-root'))
+            .selectedLocation
+    ).toBeUndefined();
+});

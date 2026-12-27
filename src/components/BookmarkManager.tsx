@@ -60,10 +60,10 @@ import {
 } from '@/utils/bookmarkPresentation';
 import { createBookmarkRoute, readBookmarkRoute } from '@/utils/bookmarkRoute';
 import {
+    getBookmarkRootCategoryIndex,
     getBookmarkRootNodes,
     isBookmarkFolder,
     isBookmarkLink,
-    isBookmarkRootCategory,
 } from '@/utils/bookmarks';
 import { showModalDialog } from '@/utils/dialog';
 import {
@@ -664,7 +664,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
             : currentNodes.filter((node) =>
                   nodeMatchesSearch(node, normalizedQuery)
               );
-    const rootCategoryIndex = bookmarkTree.findIndex(isBookmarkRootCategory);
+    const rootCategoryIndex = getBookmarkRootCategoryIndex(bookmarkTree);
     const activeAddLocation =
         focusedPane === 'right' ? (selectedLocation ?? location) : location;
     const rightLocation = selectedLocation ?? bookmarkRootLocation;
@@ -710,8 +710,8 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
                               ];
                     }
                     const categoryIndex = bookmarkTree.findIndex(
-                        (category) =>
-                            !isBookmarkRootCategory(category) &&
+                        (category, index) =>
+                            index !== rootCategoryIndex &&
                             category.id === node.id
                     );
                     return categoryIndex === -1

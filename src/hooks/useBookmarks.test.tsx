@@ -53,7 +53,7 @@ const render = async () => {
 const readCache = (id: string) =>
     JSON.parse(
         browser.localStorage.getItem(`homepage.bookmarks.user.${id}`) ?? '{}'
-    ) as { categories?: BookmarkCategoryData[] };
+    ) as { categories?: Array<Omit<BookmarkCategoryData, 'links'>> };
 
 beforeEach(() => {
     authenticated = true;
@@ -431,4 +431,70 @@ test('editing across categories commits only when both paths exist', async () =>
     expect(controls.bookmarkTree[1].links).toMatchObject([
         { ...link, ...edit },
     ]);
+});
+
+test('renaming a populated category to Bookmarks survives a root save and reload', async () => {
+    const link = (id: string) => ({
+        id,
+        type: 'link' as const,
+        title: id,
+        url: `https://example.org/${id}`,
+    });
+    const children = [
+        link('direct'),
+        {
+            id: 'nested',
+            type: 'folder' as const,
+            title: 'Nested',
+            children: Array.from({ length: 100 }, (_, index) =>
+                link(String(index))
+            ),
+        },
+    ];
+    const initial = {
+        categories: [
+            {
+                id: 'bookmark-root',
+                category: 'Bookmarks',
+                children: [link('original')],
+            },
+            { id: 'work', category: 'Work', children },
+        ],
+        trash: [],
+    };
+    let saved: typeof initial = initial;
+    globalThis.fetch = mock((_url: unknown, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+            saved = JSON.parse(init.body as string) as typeof initial;
+        }
+        return Promise.resolve(Response.json(saved));
+    }) as unknown as typeof fetch;
+    await render();
+    await act(async () => {
+        expect(controls.updateCategory(1, { category: 'Bookmarks' })).toBe(
+            true
+        );
+    });
+    await act(async () => {
+        expect(
+            controls.addBookmarkToLocation({ categoryIndex: -1 }, link('new'))
+        ).toBe(true);
+    });
+    expect(saved.categories[1]).toMatchObject({
+        id: 'work',
+        category: 'Bookmarks',
+        children,
+    });
+    expect(readCache('user-a').categories).toEqual(saved.categories);
+    await act(async () => {
+        root.unmount();
+    });
+    root = createRoot(document.createElement('div'));
+    await render();
+    expect(controls.bookmarkTree[0].links.map(({ title }) => title)).toEqual([
+        'original',
+        'new',
+    ]);
+    expect(controls.bookmarkTree[1].links).toHaveLength(101);
+    expect(controls.bookmarkTrash).toEqual([]);
 });
