@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
-import { Quicksand as loadQuicksand } from 'next/font/google';
 
 import '@/index.css';
 import '@/components/Controls.css';
@@ -25,13 +24,6 @@ import {
     themeStorageKey,
 } from '@/constants/theme';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
-
-const quicksand = loadQuicksand({
-    display: 'swap',
-    subsets: ['latin'],
-    variable: '--font-quicksand',
-    weight: ['500', '700'],
-});
 
 export const metadata: Metadata = {
     description:
@@ -287,11 +279,17 @@ export default function RootLayout({
     return (
         <html
             lang={defaultInitialAppPreferences.locale}
-            className={quicksand.variable}
             data-animation-mode={defaultInitialAppPreferences.animationMode}
             suppressHydrationWarning
         >
             <head>
+                <link
+                    rel='preload'
+                    href='/fonts/quicksand-v37-latin.woff2'
+                    as='font'
+                    type='font/woff2'
+                    crossOrigin='anonymous'
+                />
                 <meta name='color-scheme' content='light dark' />
                 <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
                 <script

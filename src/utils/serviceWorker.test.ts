@@ -149,3 +149,21 @@ test('API, auth, cross-origin, and non-GET requests bypass the shell cache', () 
     expect(navigate('/', 'navigate', 'POST').result).toBeUndefined();
     expect(fetcher).not.toHaveBeenCalled();
 });
+
+test('versioned Quicksand files remain available offline after the first load', async () => {
+    for (const subset of ['latin', 'latin-ext', 'vietnamese']) {
+        const path = `/fonts/quicksand-v37-${subset}.woff2`;
+        const first = worker();
+        expect(await readBody(first.navigate(path, 'cors').result)).toBe(
+            'network'
+        );
+        const offline = worker({
+            cached: first.put.mock.calls[0]?.[1],
+            fetcher: mock(() => Promise.reject(new Error('Offline'))),
+        });
+        expect(await readBody(offline.navigate(path, 'cors').result)).toBe(
+            'network'
+        );
+        expect(offline.fetcher).not.toHaveBeenCalled();
+    }
+});
