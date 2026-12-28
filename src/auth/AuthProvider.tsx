@@ -101,7 +101,8 @@ const SignInDialog: React.FC<{
                 </button>
                 {invalidLink && !isSigningIn && error === undefined ? (
                     <p className='auth-dialog-error' role='alert'>
-                        This sign-in link is invalid or expired. Please sign in again.
+                        This sign-in link is invalid or expired. Please sign in
+                        again.
                     </p>
                 ) : undefined}
                 {error === undefined ? undefined : (
