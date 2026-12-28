@@ -498,3 +498,32 @@ test('renaming a populated category to Bookmarks survives a root save and reload
     expect(controls.bookmarkTree[1].links).toHaveLength(101);
     expect(controls.bookmarkTrash).toEqual([]);
 });
+
+const checkImportedFolder = async (
+    name: string,
+    marker: string,
+    expected: string
+) => {
+    const html = `${marker}<DL><DT><H3>${name}</H3><DL><DT><H3>Work</H3><DL></DL></DT></DL></DT></DL>`;
+    await act(async () => {
+        await controls.importBookmarks(new File([html], 'bookmarks.html'));
+    });
+    expect(controls.bookmarkTree[0]?.category).toBe(expected);
+};
+
+test('imports unwrap browser folders only for unmarked files', async () => {
+    authenticated = false;
+    await render();
+    await checkImportedFolder('Bookmarks', '', 'Work');
+    await checkImportedFolder(
+        'Bookmarks',
+        '<META NAME="homepage-root" CONTENT="1">',
+        'Bookmarks'
+    );
+    await checkImportedFolder('Favorites', '', 'Work');
+    await checkImportedFolder(
+        'Favorites',
+        '<META NAME="homepage-root" CONTENT="1">',
+        'Favorites'
+    );
+});

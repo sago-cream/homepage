@@ -7,6 +7,7 @@ import {
     coerceBookmarkTree,
     getBookmarkRootNodes,
     replaceBookmarkRootNodes,
+    serializeBrowserBookmarks,
     storedCategories,
 } from './bookmarks';
 
@@ -148,4 +149,21 @@ test('an explicit root takes precedence without dropping a legacy import', () =>
         storedCategories(replaceBookmarkRootNodes(tree, nodes)),
         storedCategories([bookmarkTree[0], imported])
     );
+});
+
+test('HTML exports keep loose links beside folders with browser wrapper names', () => {
+    const folder = { ...bookmarkTree[1], category: 'Bookmarks' };
+    for (const id of [bookmarkRootCategoryId, 'imported-root-category']) {
+        const root = { ...bookmarkTree[0], id };
+        for (const tree of [
+            [folder, root],
+            [root, folder],
+        ]) {
+            const html = serializeBrowserBookmarks(tree);
+            assert.match(html, /<META NAME="homepage-root" CONTENT="1">/);
+            assert.match(html, /<DL><p>\s*<DT><A /);
+            assert.deepEqual(html.match(/<H3\b/g), ['<H3']);
+            assert.match(html, />Bookmarks<\/H3>/);
+        }
+    }
 });
