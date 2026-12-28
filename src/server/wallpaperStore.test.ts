@@ -130,3 +130,50 @@ test('overlapping uploads cannot both replace the same wallpaper', async () => {
     await checkConflictingUploads(null);
     await checkConflictingUploads('old.webp');
 });
+
+test('a delete during upload returns 409 and cleans up only the rejected file', async () => {
+    const auth = await import('./auth');
+    const { POST } = await import('@/app/api/wallpaper-upload/route');
+    const pathname = 'homepage-assets/a/wallpapers/new.webp';
+    const remove = mock(() => Promise.resolve({ error: null }));
+    const upload = mock(() => Promise.resolve({ error: null }));
+    const row = { object_key: 'previous.webp' };
+    const query = {
+        select: () => query,
+        eq: () => query,
+        maybeSingle: mock()
+            .mockResolvedValueOnce({ data: row, error: null })
+            .mockResolvedValueOnce({ data: null, error: null }),
+        update: () => query,
+    };
+    const client = {
+        storage: { from: () => ({ upload, remove }) },
+        from: () => query,
+    } as unknown as SupabaseClient<Database>;
+    const account = spyOn(auth, 'requireMatchingAccount').mockResolvedValue({
+        client,
+        userId: 'a',
+    });
+    try {
+        const body = new FormData();
+        body.set(
+            'file',
+            new File(['image'], 'new.webp', { type: 'image/webp' })
+        );
+        body.set('width', '1');
+        body.set('height', '1');
+        body.set('pathname', pathname);
+        const response = await POST(
+            new Request('https://example.org/api/wallpaper-upload?account=a', {
+                method: 'POST',
+                body,
+            })
+        );
+        expect(response.status).toBe(409);
+        expect(upload).toHaveBeenCalledTimes(1);
+        expect(remove).toHaveBeenCalledTimes(1);
+        expect(remove).toHaveBeenCalledWith([pathname]);
+    } finally {
+        account.mockRestore();
+    }
+});
