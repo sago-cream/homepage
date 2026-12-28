@@ -49,9 +49,14 @@ const mapWallpaperRow = (row: WallpaperRow): WallpaperAsset => {
     };
 };
 
+type WallpaperUpload = Pick<
+    WallpaperAsset,
+    'contentType' | 'height' | 'pathname' | 'sizeBytes' | 'width'
+>;
+
 const validateWallpaperAsset = (
     userId: string,
-    asset: WallpaperAsset
+    asset: WallpaperUpload
 ): void => {
     if (!isWallpaperContentType(asset.contentType)) {
         throw new ApiError('Unsupported wallpaper image type.', 400);
@@ -127,7 +132,7 @@ export const getUserWallpaperObject = async (
 export const saveUserWallpaper = async (
     client: SupabaseClient<Database>,
     userId: string,
-    asset: WallpaperAsset
+    asset: WallpaperUpload
 ): Promise<WallpaperAsset> => {
     validateWallpaperAsset(userId, asset);
 
@@ -141,23 +146,24 @@ export const saveUserWallpaper = async (
         throw new ApiError('Wallpaper metadata could not be loaded.', 502);
     }
 
-    const { data, error } = await client
-        .from('user_wallpapers')
-        .upsert(
-            {
-                content_type: asset.contentType,
-                height: asset.height,
-                object_key: asset.pathname,
-                size_bytes: asset.sizeBytes,
-                updated_at: new Date().toISOString(),
-                user_id: userId,
-                width: asset.width,
-            },
-            { onConflict: 'user_id' }
-        )
-        .select(wallpaperColumns)
-        .single();
+    const values = {
+        content_type: asset.contentType,
+        height: asset.height,
+        object_key: asset.pathname,
+        size_bytes: asset.sizeBytes,
+        updated_at: new Date().toISOString(),
+        width: asset.width,
+    };
+    // Only replace the object we read. The route removes a rejected upload.
+    const table = client.from('user_wallpapers');
+    const write = previous === null
+        ? table.insert({ ...values, user_id: userId })
+        : table.update(values).eq('user_id', userId).eq('object_key', previous.object_key);
+    const { data, error } = await write.select(wallpaperColumns).maybeSingle();
 
+    if (error?.code === '23505' || (error === null && data === null)) {
+        throw new ApiError('Wallpaper changed. Please retry the upload.', 409);
+    }
     if (error !== null) {
         throw new ApiError('Wallpaper could not be saved.', 502);
     }
