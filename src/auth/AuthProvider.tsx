@@ -27,7 +27,8 @@ const AuthContext = createContext<HomepageAuth | undefined>(undefined);
 const SignInDialog: React.FC<{
     close: () => void;
     isOpen: boolean;
-}> = ({ close, isOpen }) => {
+    invalidLink: boolean;
+}> = ({ close, isOpen, invalidLink }) => {
     const supabase = useMemo(() => createClient(), []);
     const [error, setError] = useState<string>();
     const [isSigningIn, setIsSigningIn] = useState(false);
@@ -98,6 +99,11 @@ const SignInDialog: React.FC<{
                 >
                     {isSigningIn ? 'Opening Google…' : 'Continue with Google'}
                 </button>
+                {invalidLink && !isSigningIn && error === undefined ? (
+                    <p className='auth-dialog-error' role='alert'>
+                        This sign-in link is invalid or expired. Please sign in again.
+                    </p>
+                ) : undefined}
                 {error === undefined ? undefined : (
                     <p className='auth-dialog-error' role='alert'>
                         {error}
@@ -114,6 +120,17 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
     const supabase = useMemo(() => createClient(), []);
     const [session, setSession] = useState<Session | false>();
     const [isSignInOpen, setIsSignInOpen] = useState(false);
+
+    const [invalidLink, setInvalidLink] = useState(false);
+    useEffect(() => {
+        const url = new URL(globalThis.location.href);
+        if (url.searchParams.get('auth_error') === 'invalid_link') {
+            url.searchParams.delete('auth_error');
+            globalThis.history.replaceState(globalThis.history.state, '', url);
+            setInvalidLink(true);
+            setIsSignInOpen(true);
+        }
+    }, []);
 
     useEffect(() => {
         let isCurrent = true;
@@ -147,6 +164,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
     }, [supabase]);
 
     const openSignIn = useCallback(() => {
+        setInvalidLink(false);
         setIsSignInOpen(true);
     }, []);
     const signOut = useCallback(async () => {
@@ -171,6 +189,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
                 close={() => {
                     setIsSignInOpen(false);
                 }}
+                invalidLink={invalidLink}
                 isOpen={isSignInOpen}
             />
         </AuthContext.Provider>
