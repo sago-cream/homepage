@@ -133,7 +133,8 @@ test('overlapping uploads cannot both replace the same wallpaper', async () => {
 
 test('a delete during upload returns 409 and cleans up only the rejected file', async () => {
     const auth = await import('./auth');
-    const { POST } = await import('@/app/api/wallpaper-upload/route');
+    const { POST: uploadWallpaper } =
+        await import('@/app/api/wallpaper-upload/route');
     const pathname = 'homepage-assets/a/wallpapers/new.webp';
     const remove = mock(() => Promise.resolve({ error: null }));
     const upload = mock(() => Promise.resolve({ error: null }));
@@ -163,7 +164,7 @@ test('a delete during upload returns 409 and cleans up only the rejected file', 
         body.set('width', '1');
         body.set('height', '1');
         body.set('pathname', pathname);
-        const response = await POST(
+        const response = await uploadWallpaper(
             new Request('https://example.org/api/wallpaper-upload?account=a', {
                 method: 'POST',
                 body,
