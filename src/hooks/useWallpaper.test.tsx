@@ -4,10 +4,10 @@ import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 // eslint-disable-next-line import-x/no-extraneous-dependencies -- DOM runtime is used only by tests.
 import { Window } from 'happy-dom';
 import { createRoot } from 'react-dom/client';
-import { enableActEnvironment } from './actEnvironment';
 import type { Root } from 'react-dom/client';
 
 import type { WallpaperAsset } from '../../shared/wallpaper';
+import { enableActEnvironment } from './actEnvironment';
 import type { WallpaperControls } from './useWallpaper';
 
 let userId: string | undefined = 'user-a';

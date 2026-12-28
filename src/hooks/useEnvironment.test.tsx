@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 // eslint-disable-next-line import-x/no-extraneous-dependencies -- DOM runtime is used only by tests.
 import { Window } from 'happy-dom';
 import { createRoot } from 'react-dom/client';
-import { enableActEnvironment } from './actEnvironment';
 import type { Root } from 'react-dom/client';
 
 import {
@@ -13,6 +12,7 @@ import {
 } from '@/constants/taiwanLocations';
 import type { AqiData, WeatherData } from '@/types/environment';
 import { isWeatherData, readEnvironmentCache } from '@/utils/environmentCache';
+import { enableActEnvironment } from './actEnvironment';
 import { useAqi } from './useAqi';
 import { useLocale } from './useLocale';
 import { useTaiwanLocation } from './useTaiwanLocation';
