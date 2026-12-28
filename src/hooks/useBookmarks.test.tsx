@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 // eslint-disable-next-line import-x/no-extraneous-dependencies -- DOM runtime is used only by tests.
 import { Window } from 'happy-dom';
 import { createRoot } from 'react-dom/client';
+import { enableActEnvironment } from './actEnvironment';
 import type { Root } from 'react-dom/client';
 
 import type { BookmarkCategoryData } from '@/types/bookmarks';
@@ -17,6 +18,7 @@ const category: BookmarkCategoryData = {
     id: 'work',
     links: [],
 };
+let restoreActEnvironment: () => void;
 let browser: Window;
 let root: Root;
 let controls: BookmarkControls;
@@ -59,7 +61,7 @@ beforeEach(() => {
     authenticated = true;
     userId = 'user-a';
     browser = new Window({ url: 'http://localhost' });
-    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    restoreActEnvironment = enableActEnvironment();
     for (const key of globals) {
         Object.defineProperty(globalThis, key, {
             configurable: true,
@@ -77,6 +79,7 @@ afterEach(async () => {
         root.unmount();
         await Promise.resolve();
     });
+    restoreActEnvironment();
     globalThis.fetch = originalFetch;
     await browser.happyDOM.close();
     for (const [key, descriptor] of originals) {
