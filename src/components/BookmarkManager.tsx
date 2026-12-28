@@ -98,9 +98,9 @@ type EditorDraft = BookmarkLocation & {
     title: string;
     url: string;
 } & (
-    | { kind: 'category'; mode: 'edit' }
-    | { kind: 'bookmark' | 'folder'; mode: 'add' | 'edit' }
-);
+        | { kind: 'category'; mode: 'edit' }
+        | { kind: 'bookmark' | 'folder'; mode: 'add' | 'edit' }
+    );
 
 interface DeleteTarget extends BookmarkLocation {
     bookmarkId?: string;
