@@ -14,13 +14,13 @@ test('HTML backups preserve ordered siblings, empty folders and duplicate names 
             {
                 type: 'folder' as const,
                 title: 'Empty',
-                id: category + '-empty',
+                id: `${category}-empty`,
                 children: [],
             },
             {
                 type: 'folder' as const,
                 title: 'Same & <shared>',
-                id: category + '-shared',
+                id: `${category}-shared`,
                 children: ['first', 'second'].map((title) => ({
                     type: 'link' as const,
                     id: category + title,
