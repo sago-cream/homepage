@@ -176,6 +176,22 @@ test('search respects native controls and handles Zhuyin hotkeys, folder keybind
         if (!input) {
             throw new Error('Missing search input');
         }
+        await press(document.body, { key: ' ' });
+        await change('link');
+        expect(search.options.map(({ id }) => id)).toEqual([
+            'bookmark:nested-link',
+            'bookmark:unrelated-link',
+            'google',
+        ]);
+        await press(input, { key: 'ArrowUp', isComposing: true });
+        expect(search.activeIndex).toBe(0);
+        await press(input, { key: 'ArrowUp' });
+        expect(search.activeIndex).toBe(2);
+        await press(input, { key: 'ArrowDown' });
+        expect(search.activeIndex).toBe(0);
+        await press(input, { key: 'ArrowDown' });
+        expect(search.selectedSearchResult?.id).toBe('unrelated-link');
+        await press(input, { key: 'Escape' });
         for (const markup of [
             '<button>Action</button>',
             '<a href="/settings">Settings</a>',
