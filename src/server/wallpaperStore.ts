@@ -156,9 +156,13 @@ export const saveUserWallpaper = async (
     };
     // Only replace the object we read. The route removes a rejected upload.
     const table = client.from('user_wallpapers');
-    const write = previous === null
-        ? table.insert({ ...values, user_id: userId })
-        : table.update(values).eq('user_id', userId).eq('object_key', previous.object_key);
+    const write =
+        previous === null
+            ? table.insert({ ...values, user_id: userId })
+            : table
+                  .update(values)
+                  .eq('user_id', userId)
+                  .eq('object_key', previous.object_key);
     const { data, error } = await write.select(wallpaperColumns).maybeSingle();
 
     if (error?.code === '23505' || (error === null && data === null)) {

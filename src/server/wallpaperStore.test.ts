@@ -6,7 +6,8 @@ import { expect, mock, spyOn, test } from 'bun:test';
 import type { Database } from '@/types/database';
 
 mock.module('server-only', () => ({}));
-const { clearUserWallpaper, saveUserWallpaper } = await import('./wallpaperStore');
+const { clearUserWallpaper, saveUserWallpaper } =
+    await import('./wallpaperStore');
 
 function clientWithDeletion(databaseError: unknown, storageError: unknown) {
     const remove = mock(() => Promise.resolve({ error: storageError }));
@@ -56,59 +57,76 @@ test('database deletion failure rejects without deleting the file', async () => 
     expect(remove).not.toHaveBeenCalled();
 });
 
-test('overlapping uploads cannot both replace the same wallpaper', async () => {
-    const replace = async (initial: string | null) => {
-        let current = initial;
-        const remove = mock(() => Promise.resolve({ error: null }));
-        const client = {
-            storage: { from: () => ({ remove }) },
-            from: () => {
-                let next: { object_key: string } | undefined;
-                let expected: string | undefined;
-                const query = {
-                    select: () => query,
-                    eq: (column: string, value: string) => {
-                        if (column === 'object_key') {
-                            expected = value;
-                        }
-                        return query;
-                    },
-                    insert: (values: { object_key: string }) => {
-                        next = values;
-                        return query;
-                    },
-                    update: (values: { object_key: string }) => {
-                        next = values;
-                        return query;
-                    },
-                    maybeSingle: () => {
-                        if (!next) {
-                            return Promise.resolve({ data: current ? { object_key: current } : null, error: null });
-                        }
-                        if (expected === undefined && current !== null) {
-                            return Promise.resolve({ data: null, error: { code: '23505' } });
-                        }
-                        if (expected !== undefined && expected !== current) {
-                            return Promise.resolve({ data: null, error: null });
-                        }
-                        current = next.object_key;
-                        return Promise.resolve({ data: next, error: null });
-                    },
-                };
-                return query;
-            },
-        } as unknown as SupabaseClient<Database>;
-        const save = (name: string) => saveUserWallpaper(client, 'a', {
-            contentType: 'image/webp', width: 1, height: 1, sizeBytes: 1,
+const checkConflictingUploads = async (initial: string | null) => {
+    let current = initial;
+    const remove = mock(() => Promise.resolve({ error: null }));
+    const client = {
+        storage: { from: () => ({ remove }) },
+        from: () => {
+            let next: { object_key: string } | undefined;
+            let expected: string | undefined;
+            const query = {
+                select: () => query,
+                eq: (column: string, value: string) => {
+                    if (column === 'object_key') {
+                        expected = value;
+                    }
+                    return query;
+                },
+                insert: (values: { object_key: string }) => {
+                    next = values;
+                    return query;
+                },
+                update: (values: { object_key: string }) => {
+                    next = values;
+                    return query;
+                },
+                maybeSingle: () => {
+                    if (!next) {
+                        return Promise.resolve({
+                            data: current ? { object_key: current } : null,
+                            error: null,
+                        });
+                    }
+                    if (expected === undefined && current !== null) {
+                        return Promise.resolve({
+                            data: null,
+                            error: { code: '23505' },
+                        });
+                    }
+                    if (expected !== undefined && expected !== current) {
+                        return Promise.resolve({ data: null, error: null });
+                    }
+                    current = next.object_key;
+                    return Promise.resolve({ data: next, error: null });
+                },
+            };
+            return query;
+        },
+    } as unknown as SupabaseClient<Database>;
+    const save = (name: string) =>
+        saveUserWallpaper(client, 'a', {
+            contentType: 'image/webp',
+            width: 1,
+            height: 1,
+            sizeBytes: 1,
             pathname: `homepage-assets/a/wallpapers/${name}.webp`,
         });
-        const first = save('first');
-        const second = save('second');
-        await assert.rejects(second, { statusCode: 409 });
-        expect((await first).pathname).toBe('homepage-assets/a/wallpapers/first.webp');
-        expect(current).toBe('homepage-assets/a/wallpapers/first.webp');
-        expect(remove.mock.calls).toEqual(initial ? [[[initial]]] : []);
-    };
-    await replace(null);
-    await replace('old.webp');
+    const first = save('first');
+    const second = save('second');
+    await assert.rejects(second, { statusCode: 409 });
+    const saved = await first;
+    expect(saved.pathname).toBe('homepage-assets/a/wallpapers/first.webp');
+    expect(current).toBe('homepage-assets/a/wallpapers/first.webp');
+    if (initial) {
+        expect(remove).toHaveBeenCalledTimes(1);
+        expect(remove).toHaveBeenCalledWith([initial]);
+    } else {
+        expect(remove).not.toHaveBeenCalled();
+    }
+};
+
+test('overlapping uploads cannot both replace the same wallpaper', async () => {
+    await checkConflictingUploads(null);
+    await checkConflictingUploads('old.webp');
 });
