@@ -136,6 +136,11 @@ export const UserFloatingBar: React.FC<UserFloatingBarProps> = ({
                                     if (auth.isSignedIn) {
                                         auth.signOut().catch(() => undefined);
                                     } else {
+                                        menuRef.current
+                                            ?.querySelector<HTMLButtonElement>(
+                                                '.user-menu-trigger'
+                                            )
+                                            ?.focus();
                                         auth.openSignIn();
                                     }
                                 }}
