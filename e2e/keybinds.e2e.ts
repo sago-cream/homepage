@@ -434,6 +434,8 @@ test('Escape cancels a submitted search before hydration', async ({ page }) => {
         await input.waitFor({ state: 'attached' });
         await page.keyboard.press('Slash');
         await page.keyboard.type('launch');
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue('/launch');
         await page.keyboard.press('Enter');
         await page.keyboard.press('Escape');
         await expect(input).not.toBeFocused();
@@ -463,6 +465,11 @@ test('search submitted before hydration runs once', async ({ page }) => {
         await page.goto('/', { waitUntil: 'commit' });
         const input = page.locator('.search-input');
         await input.waitFor({ state: 'attached' });
+        await page.keyboard.press('Slash');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Escape');
+        await expect(input).not.toBeFocused();
+        await expect(input).toHaveValue('');
         await page.keyboard.press('Slash');
         await page.keyboard.type('launch');
         await page.keyboard.press('Enter');
