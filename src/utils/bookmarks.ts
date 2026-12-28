@@ -667,7 +667,9 @@ export const parseBrowserBookmarks = (html: string): BookmarkCategoryData[] => {
             : (() => {
                   const nodes = parseList(rootList);
                   // Homepage exports contain the actual root, even with a single folder.
-                  return rootList.dataset.homepageRoot !== '1' &&
+                  return document.querySelector(
+                      'meta[name="homepage-root"][content="1"]'
+                  ) === null &&
                       nodes.length === 1 &&
                       isRootWrapperFolder(nodes[0])
                       ? nodes[0].children
@@ -766,9 +768,10 @@ export const serializeBrowserBookmarks = (
     const lines = [
         '<!DOCTYPE NETSCAPE-Bookmark-file-1>',
         '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">',
+        '<META NAME="homepage-root" CONTENT="1">',
         '<TITLE>Bookmarks</TITLE>',
         '<H1>Bookmarks</H1>',
-        '<DL data-homepage-root="1"><p>',
+        '<DL><p>',
         ...serializeBookmarkNodes(
             getBookmarkRootNodes(normalizedBookmarkTree),
             timestamp,

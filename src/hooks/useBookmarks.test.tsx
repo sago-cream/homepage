@@ -504,7 +504,7 @@ const checkImportedFolder = async (
     marker: string,
     expected: string
 ) => {
-    const html = `<DL${marker}><DT><H3>${name}</H3><DL><DT><H3>Work</H3><DL></DL></DT></DL></DT></DL>`;
+    const html = `${marker}<DL><DT><H3>${name}</H3><DL><DT><H3>Work</H3><DL></DL></DT></DL></DT></DL>`;
     await act(async () => {
         await controls.importBookmarks(new File([html], 'bookmarks.html'));
     });
@@ -517,13 +517,13 @@ test('imports unwrap browser folders only for unmarked files', async () => {
     await checkImportedFolder('Bookmarks', '', 'Work');
     await checkImportedFolder(
         'Bookmarks',
-        ' data-homepage-root="1"',
+        '<META NAME="homepage-root" CONTENT="1">',
         'Bookmarks'
     );
     await checkImportedFolder('Favorites', '', 'Work');
     await checkImportedFolder(
         'Favorites',
-        ' data-homepage-root="1"',
+        '<META NAME="homepage-root" CONTENT="1">',
         'Favorites'
     );
 });

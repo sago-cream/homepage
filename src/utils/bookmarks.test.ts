@@ -160,7 +160,8 @@ test('HTML exports keep loose links beside folders with browser wrapper names', 
             [root, folder],
         ]) {
             const html = serializeBrowserBookmarks(tree);
-            assert.match(html, /<DL data-homepage-root="1"><p>\s*<DT><A /);
+            assert.match(html, /<META NAME="homepage-root" CONTENT="1">/);
+            assert.match(html, /<DL><p>\s*<DT><A /);
             assert.deepEqual(html.match(/<H3\b/g), ['<H3']);
             assert.match(html, />Bookmarks<\/H3>/);
         }
