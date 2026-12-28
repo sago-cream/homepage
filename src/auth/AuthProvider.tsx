@@ -120,16 +120,16 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
 }) => {
     const supabase = useMemo(() => createClient(), []);
     const [session, setSession] = useState<Session | false>();
-    const [isSignInOpen, setIsSignInOpen] = useState(false);
+    const [dialog, setDialog] = useState<'closed' | 'open' | 'invalid-link'>(
+        'closed'
+    );
 
-    const [invalidLink, setInvalidLink] = useState(false);
     useEffect(() => {
         const url = new URL(globalThis.location.href);
         if (url.searchParams.get('auth_error') === 'invalid_link') {
             url.searchParams.delete('auth_error');
             globalThis.history.replaceState(globalThis.history.state, '', url);
-            setInvalidLink(true);
-            setIsSignInOpen(true);
+            setDialog('invalid-link');
         }
     }, []);
 
@@ -154,7 +154,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
         } = supabase.auth.onAuthStateChange((_event, nextSession) => {
             setSession(nextSession ?? false);
             if (nextSession) {
-                setIsSignInOpen(false);
+                setDialog('closed');
             }
         });
 
@@ -165,8 +165,7 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
     }, [supabase]);
 
     const openSignIn = useCallback(() => {
-        setInvalidLink(false);
-        setIsSignInOpen(true);
+        setDialog('open');
     }, []);
     const signOut = useCallback(async () => {
         await supabase.auth.signOut();
@@ -188,10 +187,13 @@ export const AuthProvider: React.FC<React.PropsWithChildren> = ({
             {children}
             <SignInDialog
                 close={() => {
-                    setIsSignInOpen(false);
+                    setDialog('closed');
                 }}
-                invalidLink={invalidLink}
-                isOpen={isSignInOpen}
+                invalidLink={dialog === 'invalid-link'}
+                isOpen={
+                    dialog === 'open' ||
+                    (dialog === 'invalid-link' && session === false)
+                }
             />
         </AuthContext.Provider>
     );
