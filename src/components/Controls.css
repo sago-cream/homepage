@@ -739,7 +739,7 @@ a.bookmark-workspace-tree-item {
     padding: 1rem;
     color: var(--clr-text-alpha);
     text-align: center;
-    font: var(--fontSm);
+    font: var(--fontBaseSm);
     display: grid;
     place-items: center;
 }
@@ -840,7 +840,7 @@ a.bookmark-workspace-tree-item {
 .bookmark-workspace-trash-dialog p,
 .bookmark-workspace-trash-list small {
     color: var(--clr-text-alpha);
-    font: var(--fontSm);
+    font: var(--fontBaseSm);
 }
 
 .bookmark-workspace-trash-list {
