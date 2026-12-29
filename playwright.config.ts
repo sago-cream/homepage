@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = 'http://localhost:3100';
@@ -30,7 +29,6 @@ export default defineConfig({
         command: 'bun run dev --hostname localhost --port 3100',
         env: {
             HOMEPAGE_E2E: '1',
-            NEXT_FONT_GOOGLE_MOCKED_RESPONSES: path.resolve('e2e/fonts.cjs'),
         },
         url: baseURL,
         reuseExistingServer: !process.env.CI,
