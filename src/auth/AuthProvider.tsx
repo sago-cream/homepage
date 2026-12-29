@@ -12,6 +12,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { X } from 'lucide-react';
 
 import { createClient } from '@/lib/supabase/client';
+import { showModalDialog } from '@/utils/dialog';
 
 interface HomepageAuth {
     isLoaded: boolean;
@@ -37,21 +38,19 @@ const SignInDialog: React.FC<{
     }
 
     return (
-        <div
+        <dialog
             className='auth-dialog-backdrop'
-            role='presentation'
+            aria-labelledby='auth-dialog-title'
+            ref={showModalDialog}
+            onClose={close}
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
-                    close();
+                    event.preventDefault();
+                    event.currentTarget.close();
                 }
             }}
         >
-            <div
-                className='auth-dialog'
-                role='dialog'
-                aria-labelledby='auth-dialog-title'
-                aria-modal='true'
-            >
+            <div className='auth-dialog'>
                 <div className='auth-dialog-header'>
                     <div>
                         <span className='auth-dialog-eyebrow'>Homepage</span>
@@ -61,7 +60,9 @@ const SignInDialog: React.FC<{
                         className='auth-dialog-close'
                         type='button'
                         aria-label='Close sign-in'
-                        onClick={close}
+                        onClick={(event) => {
+                            event.currentTarget.closest('dialog')?.close();
+                        }}
                     >
                         <X className='icon' />
                     </button>
@@ -104,7 +105,7 @@ const SignInDialog: React.FC<{
                     </p>
                 )}
             </div>
-        </div>
+        </dialog>
     );
 };
 
