@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // eslint-disable-next-line import-x/no-extraneous-dependencies -- Bundle the auth-only fixture without configuring the app server.
 import { buildSync } from 'esbuild';
 
-test('sign-in explains invalid links and restores menu focus after Escape', async ({
+test('sign-in explains invalid links and restores menu focus on dismissal', async ({
     page,
 }) => {
     const bundle = buildSync({
@@ -38,6 +38,7 @@ test('sign-in explains invalid links and restores menu focus after Escape', asyn
     await page.goto(
         'https://homepage.invalid/?auth_error=invalid_link&keep=1#section'
     );
+    await page.addStyleTag({ path: 'src/components/Controls.css' });
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     const dialog = page.getByRole('dialog', { name: 'Sign in' });
     await expect(dialog.getByRole('alert')).toContainText('invalid or expired');
@@ -51,6 +52,14 @@ test('sign-in explains invalid links and restores menu focus after Escape', asyn
     await expect(close).toBeFocused();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await page.getByRole('menuitem', { name: 'Sign in' }).click();
+    await expect(close).toBeFocused();
+    // Press the full-screen backdrop outside the centered sign-in panel.
+    await dialog.click({ position: { x: 5, y: 5 } });
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
 });
