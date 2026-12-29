@@ -30,7 +30,7 @@ const categoryIconNames = new Set(Object.keys(categoryIcons));
 const formatIconName = (iconName: string): string =>
     iconName.replaceAll(/([\da-z])([A-Z])/g, '$1 $2');
 
-const normalizeIconSearchText = (value: string): string =>
+export const normalizeCategoryIconSearch = (value: string): string =>
     value.toLowerCase().replaceAll(/[^\da-z]+/g, '');
 
 export const categoryIconOptions: CategoryIconOption[] = Object.keys(
@@ -49,16 +49,11 @@ export const categoryIconOptions: CategoryIconOption[] = Object.keys(
                 Icon,
                 iconName,
                 label,
-                searchText: `${normalizeIconSearchText(
-                    iconName
-                )} ${normalizeIconSearchText(label)}`,
+                searchText: normalizeCategoryIconSearch(iconName),
             },
         ];
     })
     .toSorted((a, b) => a.label.localeCompare(b.label));
-
-export const normalizeCategoryIconSearch = (value: string): string =>
-    normalizeIconSearchText(value);
 
 const isCategoryIconName = (iconName: string | undefined): iconName is string =>
     iconName !== undefined && categoryIconNames.has(iconName);

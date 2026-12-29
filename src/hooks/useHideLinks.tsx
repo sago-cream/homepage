@@ -8,19 +8,15 @@ export const useHideLinks = (): { hideLinks: boolean } => {
         () => isBrowser() && globalThis.scrollY !== 0
     );
 
-    const handleScroll = useCallback(() => {
-        setHideLinks(globalThis.scrollY !== 0);
-    }, []);
-
     const onScroll = useCallback(() => {
         if (!ticking.current) {
             globalThis.requestAnimationFrame(() => {
-                handleScroll();
+                setHideLinks(globalThis.scrollY !== 0);
                 ticking.current = false;
             });
             ticking.current = true;
         }
-    }, [handleScroll]);
+    }, []);
 
     useEffect(() => {
         globalThis.addEventListener('scroll', onScroll, { passive: true });

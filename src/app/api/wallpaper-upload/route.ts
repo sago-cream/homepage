@@ -5,7 +5,6 @@ import {
     writeWallpaperObject,
 } from '@/server/wallpaperStorage';
 import { saveUserWallpaper } from '@/server/wallpaperStore';
-import type { WallpaperAsset } from '../../../../shared/wallpaper';
 import {
     getWallpaperUploadPrefix,
     isWallpaperContentType,
@@ -56,25 +55,15 @@ export const POST = async (request: Request): Promise<Response> => {
 
         await writeWallpaperObject(client, pathname, file, file.type);
 
-        const asset: WallpaperAsset = {
-            contentType: file.type,
-            downloadUrl: `/api/wallpaper-file?${new URLSearchParams({
-                download: '1',
-                key: pathname,
-            }).toString()}`,
-            height,
-            pathname,
-            sizeBytes: file.size,
-            uploadedAt: new Date().toISOString(),
-            url: `/api/wallpaper-file?${new URLSearchParams({
-                key: pathname,
-            }).toString()}`,
-            width,
-        };
-
         try {
             return Response.json({
-                wallpaper: await saveUserWallpaper(client, userId, asset),
+                wallpaper: await saveUserWallpaper(client, userId, {
+                    contentType: file.type,
+                    height,
+                    pathname,
+                    sizeBytes: file.size,
+                    width,
+                }),
             });
         } catch (error) {
             await deleteWallpaperObject(client, pathname).catch(
