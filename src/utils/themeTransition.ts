@@ -27,9 +27,6 @@ export const runThemeTransition = ({
 }: ThemeTransitionOptions): boolean => {
     const searchSelector = '.search';
     const searchIconSelector = '.search-icon .icon';
-    const transitionXVar = '--theme-transition-x';
-    const transitionYVar = '--theme-transition-y';
-    const transitionEndVar = '--theme-transition-end';
     const blobStartRadius = 14;
     const blobStartIrregularity = 0.2;
     const blobFrameConfigs = [
@@ -71,10 +68,6 @@ export const runThemeTransition = ({
     const buttonRect = button.getBoundingClientRect();
     const buttonCenterX = buttonRect.left + buttonRect.width / 2;
     const buttonCenterY = buttonRect.top + buttonRect.height / 2;
-
-    root.style.setProperty(transitionXVar, `${transitionCenterX}px`);
-    root.style.setProperty(transitionYVar, `${transitionCenterY}px`);
-    root.style.setProperty(transitionEndVar, `${transitionMaxRadius}px`);
 
     const pathFrames = [
         {
