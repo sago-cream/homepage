@@ -45,6 +45,7 @@ const SignInDialog: React.FC<{
             onClose={close}
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
+                    event.preventDefault();
                     event.currentTarget.close();
                 }
             }}
