@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 
 import type { WallpaperAsset } from '../../shared/wallpaper';
+import { enableActEnvironment } from './actEnvironment';
 import type { WallpaperControls } from './useWallpaper';
 
 let userId: string | undefined = 'user-a';
@@ -28,6 +29,7 @@ const asset: WallpaperAsset = {
     url: '/old.webp',
     width: 1,
 };
+let restoreActEnvironment: () => void;
 let browser: Window;
 const cache = {
     get: (key: string) => browser.localStorage.getItem(key) ?? undefined,
@@ -81,7 +83,7 @@ beforeEach(() => {
         'homepage.wallpaper.user-a',
         JSON.stringify(asset)
     );
-    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    restoreActEnvironment = enableActEnvironment();
     Object.defineProperty(globalThis, 'window', {
         configurable: true,
         value: browser,
@@ -101,6 +103,7 @@ afterEach(async () => {
         await Promise.resolve();
     });
     renderer = undefined;
+    restoreActEnvironment();
     globalThis.fetch = originalFetch;
     if (originalWindow) {
         Object.defineProperty(globalThis, 'window', originalWindow);
