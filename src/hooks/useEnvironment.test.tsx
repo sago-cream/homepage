@@ -12,6 +12,7 @@ import {
 } from '@/constants/taiwanLocations';
 import type { AqiData, WeatherData } from '@/types/environment';
 import { isWeatherData, readEnvironmentCache } from '@/utils/environmentCache';
+import { enableActEnvironment } from './actEnvironment';
 import { useAqi } from './useAqi';
 import { useLocale } from './useLocale';
 import { useTaiwanLocation } from './useTaiwanLocation';
@@ -35,6 +36,7 @@ if (otherLocation === undefined) {
 }
 const weatherKey = `weather_cache_cwa_v1_${location.id}`;
 const aqiKey = `aqi_cache_${location.id}`;
+let restoreActEnvironment: () => void;
 let browser: Window;
 let root: Root;
 let consumers: Array<ReturnType<typeof useControls>>;
@@ -96,7 +98,7 @@ beforeEach(() => {
                     : value,
         });
     }
-    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    restoreActEnvironment = enableActEnvironment();
     root = createRoot(document.createElement('div'));
     globalThis.fetch = mock((url: string) =>
         Promise.resolve(
@@ -108,6 +110,7 @@ afterEach(async () => {
     await act(async () => {
         root.unmount();
     });
+    restoreActEnvironment();
     globalThis.fetch = originalFetch;
     await browser.happyDOM.close();
     for (const [key, descriptor] of originals) {

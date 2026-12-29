@@ -924,8 +924,6 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                                                                   )
                                                                   .join(' ')}
                                                               key={option.value}
-                                                              type='button'
-                                                              role='radio'
                                                               aria-checked={
                                                                   isSelected
                                                               }
@@ -987,8 +985,6 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                                                                   )
                                                                   .join(' ')}
                                                               key={option.value}
-                                                              type='button'
-                                                              role='radio'
                                                               aria-checked={
                                                                   isSelected
                                                               }

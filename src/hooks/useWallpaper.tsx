@@ -278,15 +278,10 @@ const useWallpaperController = (): WallpaperControls => {
         const cached = readCachedWallpaper(userId);
         setWallpaper(cached);
         applyWallpaper(cached);
-        const controller = new AbortController();
 
         const loadWallpaper = async () => {
             try {
                 const payload = await loadAccount(userId, 'wallpaper');
-                if (controller.signal.aborted) {
-                    return;
-                }
-
                 if (revision.current !== currentRevision) {
                     return;
                 }
@@ -309,7 +304,6 @@ const useWallpaperController = (): WallpaperControls => {
 
         return () => {
             revision.current++;
-            controller.abort();
             applyWallpaper(undefined);
         };
     }, [isLoaded, isSignedIn, updateWallpaper, userId]);

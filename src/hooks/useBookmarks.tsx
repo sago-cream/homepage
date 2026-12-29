@@ -282,10 +282,6 @@ const createEntityId = (prefix: string): string => {
     return `${prefix}-${Date.now().toString(36)}`;
 };
 
-const createBookmarkId = (): string => createEntityId('bookmark');
-
-const createFolderId = (): string => createEntityId('folder');
-
 const emptyBookmarkTree: BookmarkCategoryData[] = [];
 
 const findBookmarkNode = (
@@ -971,7 +967,7 @@ export const useBookmarks = (
                 ...nodes,
                 {
                     children: [],
-                    id: createFolderId(),
+                    id: createEntityId('folder'),
                     ...(icon === '' ? {} : { icon }),
                     title,
                     type: 'folder',
@@ -1105,7 +1101,7 @@ export const useBookmarks = (
             }
 
             const bookmark: BookmarkLinkData = {
-                id: createBookmarkId(),
+                id: createEntityId('bookmark'),
                 feed: false,
                 dailyResetTime: '',
                 title,
@@ -1142,7 +1138,7 @@ export const useBookmarks = (
                     existingUrls.add(url);
                     return [
                         {
-                            id: createBookmarkId(),
+                            id: createEntityId('bookmark'),
                             feed: false,
                             dailyResetTime: '',
                             title,

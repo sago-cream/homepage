@@ -92,14 +92,15 @@ interface NavigationSnapshot {
     scrollPositions?: { left: number; right: number };
 }
 
-interface EditorDraft extends BookmarkLocation {
+type EditorDraft = BookmarkLocation & {
     bookmarkId?: string;
     icon: string;
-    kind: 'bookmark' | 'category' | 'folder';
-    mode: 'add' | 'edit';
     title: string;
     url: string;
-}
+} & (
+        | { kind: 'category'; mode: 'edit' }
+        | { kind: 'bookmark' | 'folder'; mode: 'add' | 'edit' }
+    );
 
 interface DeleteTarget extends BookmarkLocation {
     bookmarkId?: string;
@@ -1056,14 +1057,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
         open: locale === 'zh-TW' ? '開啟' : 'Open',
         delete: locale === 'zh-TW' ? '刪除' : 'Delete',
     };
-    const pasteLinks = (text: string, clipboardData?: DataTransfer) => {
-        const links = clipboardData
-            ? parseClipboardBookmarks(clipboardData)
-            : parsePastedBookmarkText(text);
-        if (links.length === 0) {
-            setPasteMessage(t.bookmarkUrlInvalid);
-            return;
-        }
+    const prepareReveal = () => {
         pendingRevealRef.current = {
             existingIds: new Set(
                 [
@@ -1076,6 +1070,14 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
         };
         changeQuery('');
         setIsSearchOpen(false);
+    };
+    const pasteLinks = (clipboardData: DataTransfer) => {
+        const links = parseClipboardBookmarks(clipboardData);
+        if (links.length === 0) {
+            setPasteMessage(t.bookmarkUrlInvalid);
+            return;
+        }
+        prepareReveal();
         const count = bookmarkControls.addBookmarksToLocation(
             activeAddLocation,
             links
@@ -1121,31 +1123,14 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
         }
 
         if (editorDraft.mode === 'add') {
-            pendingRevealRef.current = {
-                existingIds: new Set(
-                    [
-                        ...(dialogRef.current?.querySelectorAll<HTMLElement>(
-                            '[data-node-id]'
-                        ) ?? []),
-                    ].map((row) => row.dataset.nodeId ?? '')
-                ),
-                pane: focusedPane,
-            };
-            changeQuery('');
-            setIsSearchOpen(false);
+            prepareReveal();
         }
         let didSave = false;
         if (editorDraft.kind === 'category') {
-            didSave =
-                editorDraft.mode === 'add'
-                    ? bookmarkControls.addCategory({
-                          category: title,
-                          icon: editorDraft.icon,
-                      })
-                    : bookmarkControls.updateCategory(
-                          editorDraft.categoryIndex,
-                          { category: title, icon: editorDraft.icon }
-                      );
+            didSave = bookmarkControls.updateCategory(
+                editorDraft.categoryIndex,
+                { category: title, icon: editorDraft.icon }
+            );
         } else if (editorDraft.kind === 'folder') {
             const folder = { icon: editorDraft.icon, title };
             didSave =
@@ -1607,22 +1592,17 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
             : undefined;
 
     const formTitle =
-        editorDraft?.kind === 'category'
+        editorDraft?.kind === 'category' || editorDraft?.kind === 'folder'
             ? editorDraft.mode === 'add'
                 ? t.newFolder
                 : t.folderSettings
-            : editorDraft?.kind === 'folder'
-              ? editorDraft.mode === 'add'
-                  ? t.newFolder
-                  : t.folderSettings
-              : editorDraft?.mode === 'add'
-                ? t.newBookmark
-                : t.editBookmark;
+            : editorDraft?.mode === 'add'
+              ? t.newBookmark
+              : t.editBookmark;
 
+    const normalizedIconQuery = normalizeCategoryIconSearch(iconQuery);
     const filteredIconOptions = categoryIconOptions
-        .filter((option) =>
-            option.searchText.includes(normalizeCategoryIconSearch(iconQuery))
-        )
+        .filter((option) => option.searchText.includes(normalizedIconQuery))
         .slice(0, maxVisibleIconOptions);
 
     return (
@@ -1650,10 +1630,7 @@ export const BookmarkManager: React.FC<BookmarkManagerProps> = ({
                     }
                     event.preventDefault();
                     event.stopPropagation();
-                    pasteLinks(
-                        event.clipboardData.getData('text/plain'),
-                        event.clipboardData
-                    );
+                    pasteLinks(event.clipboardData);
                 }}
                 onKeyDown={(event) => {
                     if (event.key !== 'Escape') {
