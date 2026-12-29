@@ -128,17 +128,11 @@
 
     --clr-search-button: hsl(282, 28%, 30%);
     --clr-search-button-light: hsl(0, 0%, 88%);
-    --clr-search-field-bg: var(--clr-search-button-light);
     --clr-search-field-bg-active: var(--clr-search-button-light);
     --clr-search-field-text: var(--clr-sky-4);
     --clr-search-field-placeholder: var(--clr-sky-4);
     --clr-search-icon: var(--clr-sky-4);
     --clr-search-icon-active: var(--clr-sky-4);
-    --clr-search-suggestion-bg: var(--clr-search-field-bg-active);
-    --clr-search-suggestion-bg-active: var(--clr-search-field-bg-active);
-    --clr-search-suggestion-icon: var(--clr-search-suggestion-text-active);
-    --clr-search-suggestion-text: var(--clr-search-field-placeholder);
-    --clr-search-suggestion-text-active: var(--clr-search-field-text);
 
     --clr-disabled: hsl(0, 0%, 58%);
     --clr-text: hsl(218, 21%, 86%);
