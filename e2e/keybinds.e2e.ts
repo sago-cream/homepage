@@ -421,9 +421,40 @@ test('bookmark navigation owns focus until dismissed', async ({
     await expect(page.locator('.search-input')).toBeFocused();
 });
 
-test('search submitted before hydration runs once and can be cancelled', async ({
-    page,
-}) => {
+test('Escape cancels a submitted search before hydration', async ({ page }) => {
+    await seedLaunchShortcut(page);
+    const hydration = Promise.withResolvers<undefined>();
+    await page.route('**/_next/static/**/*.js', async (route) => {
+        await hydration.promise;
+        await route.continue();
+    });
+    try {
+        await page.goto('/', { waitUntil: 'commit' });
+        const input = page.locator('.search-input');
+        await input.waitFor({ state: 'attached' });
+        await page.keyboard.press('Slash');
+        await page.keyboard.type('launch');
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue('/launch');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Escape');
+        await expect(input).not.toBeFocused();
+        await expect(input).toHaveValue('');
+        expect(
+            await page.evaluate(() => {
+                const finish = globalThis.window.__homepageFinishStartupSearch;
+                if (!finish) {
+                    throw new Error('Missing startup search handoff');
+                }
+                return finish();
+            })
+        ).toBeUndefined();
+    } finally {
+        hydration.resolve(undefined);
+    }
+});
+
+test('search submitted before hydration runs once', async ({ page }) => {
     await seedLaunchShortcut(page);
     const hydration = Promise.withResolvers<undefined>();
     await page.route('**/_next/static/**/*.js', async (route) => {
