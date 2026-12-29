@@ -102,10 +102,6 @@
         background-color var(--motion-duration-fast) var(--motion-ease-out),
         color var(--motion-duration-fast) var(--motion-ease-out),
         scale var(--motion-duration-fast) var(--motion-ease-out);
-}
-
-.bookmark-workspace-icon-button,
-.bookmark-workspace-inspector-close {
     width: 2.5rem;
     padding: 0.5rem;
     display: grid;
@@ -678,10 +674,6 @@ a.bookmark-workspace-tree-item {
 .bookmark-workspace-form-heading h3 {
     overflow-wrap: anywhere;
     font: var(--fontBoldMd);
-}
-
-.bookmark-workspace-inspector-close {
-    display: grid;
 }
 
 .bookmark-workspace-field {
@@ -1544,18 +1536,6 @@ a.bookmark-workspace-tree-item {
     }
 }
 
-.settings-section {
-    display: grid;
-    gap: 0.25rem;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--clr-text-alpha-2);
-}
-
-.settings-section:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
-}
-
 .settings-row {
     min-height: 2.5rem;
     padding: 0.25rem 0.5rem;
@@ -1581,22 +1561,6 @@ a.bookmark-workspace-tree-item {
 
 .settings-theme-group {
     position: relative;
-}
-
-.settings-theme-group::before {
-    content: '';
-    width: 2.5rem;
-    height: 2.5rem;
-    position: absolute;
-    top: 0;
-    left: 0;
-    border-radius: 50%;
-    background-color: var(--clr-text-alpha-2);
-    box-shadow: var(--shadow-panel);
-    translate: calc(var(--settings-theme-index, 0) * 3.5rem) 0;
-    transition:
-        translate var(--motion-duration-fast) var(--motion-ease-out),
-        box-shadow var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .settings-option-label {
@@ -2103,10 +2067,6 @@ a.bookmark-workspace-tree-item {
 .settings-theme-choice,
 .settings-action-button {
     font: inherit;
-}
-
-.settings-page .settings-theme-group::before {
-    content: none;
 }
 
 .settings-page .settings-theme-group {
@@ -2998,10 +2958,6 @@ a.bookmark-workspace-tree-item {
     gap: 1rem;
 }
 
-.bookmark-settings[data-editing='true'] {
-    grid-template-columns: minmax(0, 1fr);
-}
-
 .bookmark-settings-heading,
 .bookmark-settings-toolbar {
     grid-column: 1 / -1;
@@ -3139,10 +3095,6 @@ a.bookmark-workspace-tree-item {
 }
 
 @media (width < 64rem) {
-    .bookmark-settings[data-editing='true'] {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .bookmark-settings-editor {
         grid-column: 1;
         position: static;
@@ -3257,9 +3209,6 @@ a.bookmark-workspace-tree-item {
     box-shadow: none;
 }
 @media (width < 48rem) {
-    .bookmark-settings .bookmark-settings-browser {
-        grid-template-columns: minmax(7rem, 0.35fr) minmax(0, 1fr);
-    }
     .bookmark-settings-editor {
         padding: 0;
         border: 0;
@@ -3649,42 +3598,18 @@ dialog :has(:is(input, textarea):focus) {
     scrollbar-gutter: stable;
     overscroll-behavior: contain;
     scroll-padding: 0.5rem;
-}
-:is(
-    .settings-page-sidebar,
-    .settings-page-navigation,
-    .settings-page-section,
-    .settings-keybind-list,
-    .bookmark-workspace-tree-pane,
-    .bookmark-workspace-list-pane,
-    .bookmark-edit-fields,
-    .bookmark-workspace-icon-grid,
-    .settings-dropdown,
-    .bookmark-workspace-trash-list,
-    .settings-launch-results,
-    .bookmark-action-menu
-)::-webkit-scrollbar {
-    width: 0.5rem;
-    height: 0.5rem;
-}
-:is(
-    .settings-page-sidebar,
-    .settings-page-navigation,
-    .settings-page-section,
-    .settings-keybind-list,
-    .bookmark-workspace-tree-pane,
-    .bookmark-workspace-list-pane,
-    .bookmark-edit-fields,
-    .bookmark-workspace-icon-grid,
-    .settings-dropdown,
-    .bookmark-workspace-trash-list,
-    .settings-launch-results,
-    .bookmark-action-menu
-)::-webkit-scrollbar-thumb {
-    border: 2px solid transparent;
-    border-radius: 999px;
-    background: var(--clr-text-alpha);
-    background-clip: padding-box;
+
+    &::-webkit-scrollbar {
+        width: 0.5rem;
+        height: 0.5rem;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 999px;
+        background: var(--clr-text-alpha);
+        background-clip: padding-box;
+    }
 }
 .bookmark-settings .bookmark-edit-dialog {
     padding: 0;
