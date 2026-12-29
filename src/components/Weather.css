@@ -9,7 +9,6 @@
     color: var(--clr-text);
     opacity: 0.8;
 
-    /* Animation consistent with other elements */
     animation: rise-show var(--rise-show-duration) ease-in;
     z-index: 1000;
 
