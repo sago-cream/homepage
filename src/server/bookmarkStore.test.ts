@@ -39,13 +39,12 @@ test('empty collections round-trip through the bookmark store with trash intact'
     };
     const upsert = mock((value: typeof row) => {
         row = value;
-        return query;
+        return Promise.resolve({ error: null });
     });
     const query = {
         eq: () => query,
         maybeSingle: () => Promise.resolve({ data: row, error: null }),
         select: () => query,
-        single: () => Promise.resolve({ data: row, error: null }),
         upsert,
     };
     const client = { from: () => query } as unknown as SupabaseClient<Database>;
@@ -65,4 +64,60 @@ test('empty collections round-trip through the bookmark store with trash intact'
         /Bookmarks are invalid/
     );
     expect(upsert).toHaveBeenCalledTimes(1);
+});
+
+test('sync sends only children and preserves nested quick launch settings', async () => {
+    const link = {
+        id: 'guide',
+        title: 'Guide',
+        type: 'link' as const,
+        url: 'https://example.org',
+        feed: true,
+        feedOrder: 2,
+        dailyResetTime: '08:30',
+    };
+    const categories = [
+        {
+            category: 'Work',
+            id: 'work',
+            icon: 'star',
+            children: [
+                {
+                    id: 'folder',
+                    title: 'Docs',
+                    type: 'folder' as const,
+                    children: [link],
+                },
+            ],
+        },
+    ];
+    const snapshot = { categories, trash: [] };
+    const query = {
+        eq: () => query,
+        maybeSingle: () => Promise.resolve({ data: snapshot, error: null }),
+        select: () => query,
+        upsert: mock(() => Promise.resolve({ error: null })),
+    };
+    const client = { from: () => query } as unknown as SupabaseClient<Database>;
+    const saved = await saveUserBookmarks(client, 'user-a', snapshot);
+    const loaded = await getUserBookmarks(client, 'user-a');
+    expect(saved).toEqual(snapshot);
+    expect(loaded).toEqual(snapshot);
+    expect(coerceBookmarkTree(loaded?.categories)?.[0].links).toEqual([link]);
+    expect(query.upsert).toHaveBeenCalledWith(
+        expect.objectContaining(snapshot),
+        { onConflict: 'user_id' }
+    );
+});
+
+test('failed upserts never acknowledge a snapshot', async () => {
+    const client = {
+        from: () => ({
+            upsert: () => Promise.resolve({ error: { message: 'failed' } }),
+        }),
+    } as unknown as SupabaseClient<Database>;
+    await assert.rejects(
+        saveUserBookmarks(client, 'user-a', { categories: [], trash: [] }),
+        /Bookmarks could not be saved/
+    );
 });
