@@ -124,11 +124,6 @@ export interface BookmarkControls {
     ) => boolean;
 }
 
-interface BookmarkApiResponse {
-    categories?: BookmarkCategoryData[];
-    trash?: BookmarkTrashItemData[];
-}
-
 interface StoredBookmarkData {
     categories?: BookmarkCategoryData[];
     trash: BookmarkTrashItemData[];
@@ -436,35 +431,19 @@ const deleteFolderAtPath = (
     });
 };
 
-const readBookmarkResponse = async (
-    response: Response
-): Promise<BookmarkApiResponse> => {
-    const payload = (await response.json().catch(() => ({}))) as
-        | BookmarkApiResponse
-        | { error?: string };
-
-    if (!response.ok) {
-        throw new Error(
-            'error' in payload && typeof payload.error === 'string'
-                ? payload.error
-                : 'Bookmark request failed.'
-        );
+function parseBookmarkData(payload: unknown): Required<StoredBookmarkData> {
+    if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        !('categories' in payload) ||
+        !('trash' in payload)
+    ) {
+        throw new Error('Bookmark data is incomplete.');
     }
-
-    return parseBookmarkData(payload);
-};
-
-function parseBookmarkData(
-    payload: { categories?: unknown; trash?: unknown } | { error?: string }
-): BookmarkApiResponse {
-    if (!('categories' in payload) || payload.categories === undefined) {
-        return {};
-    }
-
     const categories = migrateQuickLaunchSelection(
         coerceBookmarkTree(payload.categories)
     );
-    const trash = coerceBookmarkTrash(payload.trash ?? []);
+    const trash = coerceBookmarkTrash(payload.trash);
     if (categories === undefined || trash === undefined) {
         throw new Error('Bookmark data is invalid.');
     }
@@ -546,7 +525,10 @@ export const useBookmarks = (
                         method: 'POST',
                     }
                 );
-                const payload = await readBookmarkResponse(response);
+                if (!response.ok) {
+                    throw new Error('Bookmark request failed.');
+                }
+                const payload = parseBookmarkData(await response.json());
                 if (
                     !isCurrentSession() ||
                     saveOperation !== saveOperationRef.current
@@ -557,8 +539,8 @@ export const useBookmarks = (
                 try {
                     storeUserBookmarkTree(
                         remoteUserId,
-                        payload.categories ?? nextBookmarkTree,
-                        payload.trash ?? nextBookmarkTrash
+                        payload.categories,
+                        payload.trash
                     );
                 } catch {
                     // The remote copy remains authoritative if the cache fails.
@@ -711,9 +693,7 @@ export const useBookmarks = (
 
         const loadRemoteBookmarkTree = async () => {
             try {
-                const payload = parseBookmarkData(
-                    await loadAccount(remoteUserId, 'bookmarks')
-                );
+                const account = await loadAccount(remoteUserId, 'bookmarks');
 
                 if (
                     !isCurrent ||
@@ -722,16 +702,21 @@ export const useBookmarks = (
                     return;
                 }
 
-                if (payload.categories !== undefined) {
+                if (account.categories !== undefined) {
+                    // Only account reads can predate support for bookmark trash.
+                    const payload = parseBookmarkData({
+                        categories: account.categories,
+                        trash: account.trash ?? [],
+                    });
                     setBookmarkTree(payload.categories);
-                    setBookmarkTrash(payload.trash ?? []);
+                    setBookmarkTrash(payload.trash);
                     setSaveState('saved');
 
                     try {
                         storeUserBookmarkTree(
                             remoteUserId,
                             payload.categories,
-                            payload.trash ?? []
+                            payload.trash
                         );
                     } catch {
                         // The fresh remote data can still be used without caching.

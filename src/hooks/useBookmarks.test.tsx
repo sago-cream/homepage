@@ -146,7 +146,10 @@ test('an older save response cannot overwrite the cache of a newer edit', async 
     });
     await act(async () => {
         first.resolve(
-            Response.json({ categories: [{ ...category, category: 'First' }] })
+            Response.json({
+                categories: [{ ...category, category: 'First' }],
+                trash: [],
+            })
         );
     });
     expect(saves).toBe(2);
@@ -154,7 +157,10 @@ test('an older save response cannot overwrite the cache of a newer edit', async 
     expect(controls.saveState).toBe('saving');
     await act(async () => {
         second.resolve(
-            Response.json({ categories: [{ ...category, category: 'Second' }] })
+            Response.json({
+                categories: [{ ...category, category: 'Second' }],
+                trash: [],
+            })
         );
     });
     expect(controls.saveState).toBe('saved');
@@ -530,3 +536,34 @@ test('imports unwrap browser folders only for unmarked files', async () => {
         'Favorites'
     );
 });
+
+test.each([
+    ['truncated JSON', '{"categories":['],
+    ['missing categories', '{"trash":[]}'],
+    ['missing trash', '{"categories":[]}'],
+    ['null trash', '{"categories":[],"trash":null}'],
+])(
+    'a save response with %s preserves the local deletion and reports a sync error',
+    async (_, body) => {
+        globalThis.fetch = mock(() =>
+            Promise.resolve(Response.json({ categories: [category] }))
+        ) as unknown as typeof fetch;
+        await render();
+        expect(controls.bookmarkTrash).toEqual([]);
+        expect(controls.saveState).toBe('saved');
+        globalThis.fetch = mock(() =>
+            Promise.resolve(new Response(body))
+        ) as unknown as typeof fetch;
+        await act(async () => {
+            expect(controls.deleteCategory(0)).toBeTruthy();
+        });
+        expect(controls.bookmarkTree).toEqual([]);
+        expect(controls.bookmarkTrash).toHaveLength(1);
+        expect(readCache('user-a')).toMatchObject({
+            categories: [],
+            trash: controls.bookmarkTrash,
+        });
+        expect(controls.saveState).toBe('error');
+        expect(controls.status?.messageKey).toBe('bookmarksSyncFailed');
+    }
+);
