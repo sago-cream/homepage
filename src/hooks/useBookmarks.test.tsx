@@ -146,7 +146,10 @@ test('an older save response cannot overwrite the cache of a newer edit', async 
     });
     await act(async () => {
         first.resolve(
-            Response.json({ categories: [{ ...category, category: 'First' }] })
+            Response.json({
+                categories: [{ ...category, category: 'First' }],
+                trash: [],
+            })
         );
     });
     expect(saves).toBe(2);
@@ -154,7 +157,10 @@ test('an older save response cannot overwrite the cache of a newer edit', async 
     expect(controls.saveState).toBe('saving');
     await act(async () => {
         second.resolve(
-            Response.json({ categories: [{ ...category, category: 'Second' }] })
+            Response.json({
+                categories: [{ ...category, category: 'Second' }],
+                trash: [],
+            })
         );
     });
     expect(controls.saveState).toBe('saved');
@@ -532,23 +538,32 @@ test('imports unwrap browser folders only for unmarked files', async () => {
 });
 
 test.each([
-    ['truncated', '{"categories":['],
-    ['missing', '{}'],
+    ['truncated JSON', '{"categories":['],
+    ['missing categories', '{"trash":[]}'],
+    ['missing trash', '{"categories":[]}'],
+    ['null trash', '{"categories":[],"trash":null}'],
 ])(
-    'a %s save snapshot keeps the local edit and reports a sync error',
+    'a save response with %s preserves the local deletion and reports a sync error',
     async (_, body) => {
+        globalThis.fetch = mock(() =>
+            Promise.resolve(Response.json({ categories: [category] }))
+        ) as unknown as typeof fetch;
         await render();
+        expect(controls.bookmarkTrash).toEqual([]);
+        expect(controls.saveState).toBe('saved');
         globalThis.fetch = mock(() =>
             Promise.resolve(new Response(body))
         ) as unknown as typeof fetch;
         await act(async () => {
-            expect(controls.updateCategory(0, { category: 'Edited' })).toBe(
-                true
-            );
+            expect(controls.deleteCategory(0)).toBeTruthy();
+        });
+        expect(controls.bookmarkTree).toEqual([]);
+        expect(controls.bookmarkTrash).toHaveLength(1);
+        expect(readCache('user-a')).toMatchObject({
+            categories: [],
+            trash: controls.bookmarkTrash,
         });
         expect(controls.saveState).toBe('error');
         expect(controls.status?.messageKey).toBe('bookmarksSyncFailed');
-        expect(controls.bookmarkTree[0]?.category).toBe('Edited');
-        expect(readCache('user-a').categories?.[0]?.category).toBe('Edited');
     }
 );

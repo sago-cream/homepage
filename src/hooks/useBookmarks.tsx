@@ -124,11 +124,6 @@ export interface BookmarkControls {
     ) => boolean;
 }
 
-interface BookmarkApiResponse {
-    categories?: BookmarkCategoryData[];
-    trash?: BookmarkTrashItemData[];
-}
-
 interface StoredBookmarkData {
     categories?: BookmarkCategoryData[];
     trash: BookmarkTrashItemData[];
@@ -436,17 +431,19 @@ const deleteFolderAtPath = (
     });
 };
 
-function parseBookmarkData(
-    payload: { categories?: unknown; trash?: unknown } | { error?: string }
-): BookmarkApiResponse {
-    if (!('categories' in payload) || payload.categories === undefined) {
-        return {};
+function parseBookmarkData(payload: unknown): Required<StoredBookmarkData> {
+    if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        !('categories' in payload) ||
+        !('trash' in payload)
+    ) {
+        throw new Error('Bookmark data is incomplete.');
     }
-
     const categories = migrateQuickLaunchSelection(
         coerceBookmarkTree(payload.categories)
     );
-    const trash = coerceBookmarkTrash(payload.trash ?? []);
+    const trash = coerceBookmarkTrash(payload.trash);
     if (categories === undefined || trash === undefined) {
         throw new Error('Bookmark data is invalid.');
     }
@@ -531,15 +528,7 @@ export const useBookmarks = (
                 if (!response.ok) {
                     throw new Error('Bookmark request failed.');
                 }
-                const payload = parseBookmarkData(
-                    (await response.json()) as BookmarkApiResponse
-                );
-                // An account read may have no bookmarks yet. A save must return its snapshot.
-                if (payload.categories === undefined) {
-                    throw new Error(
-                        'Bookmark save response is missing categories.'
-                    );
-                }
+                const payload = parseBookmarkData(await response.json());
                 if (
                     !isCurrentSession() ||
                     saveOperation !== saveOperationRef.current
@@ -551,7 +540,7 @@ export const useBookmarks = (
                     storeUserBookmarkTree(
                         remoteUserId,
                         payload.categories,
-                        payload.trash ?? nextBookmarkTrash
+                        payload.trash
                     );
                 } catch {
                     // The remote copy remains authoritative if the cache fails.
@@ -704,9 +693,7 @@ export const useBookmarks = (
 
         const loadRemoteBookmarkTree = async () => {
             try {
-                const payload = parseBookmarkData(
-                    await loadAccount(remoteUserId, 'bookmarks')
-                );
+                const account = await loadAccount(remoteUserId, 'bookmarks');
 
                 if (
                     !isCurrent ||
@@ -715,16 +702,21 @@ export const useBookmarks = (
                     return;
                 }
 
-                if (payload.categories !== undefined) {
+                if (account.categories !== undefined) {
+                    // Only account reads can predate support for bookmark trash.
+                    const payload = parseBookmarkData({
+                        categories: account.categories,
+                        trash: account.trash ?? [],
+                    });
                     setBookmarkTree(payload.categories);
-                    setBookmarkTrash(payload.trash ?? []);
+                    setBookmarkTrash(payload.trash);
                     setSaveState('saved');
 
                     try {
                         storeUserBookmarkTree(
                             remoteUserId,
                             payload.categories,
-                            payload.trash ?? []
+                            payload.trash
                         );
                     } catch {
                         // The fresh remote data can still be used without caching.
