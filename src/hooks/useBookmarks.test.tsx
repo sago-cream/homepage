@@ -530,3 +530,25 @@ test('imports unwrap browser folders only for unmarked files', async () => {
         'Favorites'
     );
 });
+
+test.each([
+    ['truncated', '{"categories":['],
+    ['missing', '{}'],
+])(
+    'a %s save snapshot keeps the local edit and reports a sync error',
+    async (_, body) => {
+        await render();
+        globalThis.fetch = mock(() =>
+            Promise.resolve(new Response(body))
+        ) as unknown as typeof fetch;
+        await act(async () => {
+            expect(controls.updateCategory(0, { category: 'Edited' })).toBe(
+                true
+            );
+        });
+        expect(controls.saveState).toBe('error');
+        expect(controls.status?.messageKey).toBe('bookmarksSyncFailed');
+        expect(controls.bookmarkTree[0]?.category).toBe('Edited');
+        expect(readCache('user-a').categories?.[0]?.category).toBe('Edited');
+    }
+);

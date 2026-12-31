@@ -436,24 +436,6 @@ const deleteFolderAtPath = (
     });
 };
 
-const readBookmarkResponse = async (
-    response: Response
-): Promise<BookmarkApiResponse> => {
-    const payload = (await response.json().catch(() => ({}))) as
-        | BookmarkApiResponse
-        | { error?: string };
-
-    if (!response.ok) {
-        throw new Error(
-            'error' in payload && typeof payload.error === 'string'
-                ? payload.error
-                : 'Bookmark request failed.'
-        );
-    }
-
-    return parseBookmarkData(payload);
-};
-
 function parseBookmarkData(
     payload: { categories?: unknown; trash?: unknown } | { error?: string }
 ): BookmarkApiResponse {
@@ -546,7 +528,18 @@ export const useBookmarks = (
                         method: 'POST',
                     }
                 );
-                const payload = await readBookmarkResponse(response);
+                if (!response.ok) {
+                    throw new Error('Bookmark request failed.');
+                }
+                const payload = parseBookmarkData(
+                    (await response.json()) as BookmarkApiResponse
+                );
+                // An account read may have no bookmarks yet. A save must return its snapshot.
+                if (payload.categories === undefined) {
+                    throw new Error(
+                        'Bookmark save response is missing categories.'
+                    );
+                }
                 if (
                     !isCurrentSession() ||
                     saveOperation !== saveOperationRef.current
@@ -557,7 +550,7 @@ export const useBookmarks = (
                 try {
                     storeUserBookmarkTree(
                         remoteUserId,
-                        payload.categories ?? nextBookmarkTree,
+                        payload.categories,
                         payload.trash ?? nextBookmarkTrash
                     );
                 } catch {
