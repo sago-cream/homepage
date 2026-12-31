@@ -16,7 +16,8 @@ import {
 import { migrateQuickLaunchSelection } from '@/utils/quickLaunch';
 
 interface BookmarkData {
-    categories: BookmarkCategoryData[];
+    // Clients rebuild the flattened links index from children during coercion.
+    categories: ReturnType<typeof storedCategories>;
     trash: BookmarkTrashItemData[];
 }
 
@@ -55,10 +56,11 @@ export const getUserBookmarks = async (
     return data === null
         ? undefined
         : {
-              categories:
+              categories: storedCategories(
                   migrateQuickLaunchSelection(
                       validateBookmarkTree(data.categories)
-                  ) ?? [],
+                  ) ?? []
+              ),
               trash: validateBookmarkTrash(data.trash),
           };
 };
@@ -68,28 +70,23 @@ export const saveUserBookmarks = async (
     userId: string,
     value: { categories: unknown; trash: unknown }
 ): Promise<BookmarkData> => {
-    const bookmarkTree = validateBookmarkTree(value.categories);
+    const categories = storedCategories(validateBookmarkTree(value.categories));
     const trash = validateBookmarkTrash(value.trash);
-    const { data, error } = await client
-        .from('user_bookmarks')
-        .upsert(
-            {
-                categories: storedCategories(bookmarkTree) as unknown as Json,
-                trash: trash as unknown as Json,
-                updated_at: new Date().toISOString(),
-                user_id: userId,
-            },
-            { onConflict: 'user_id' }
-        )
-        .select('categories, trash')
-        .single();
+    // Both JSON columns are stored as supplied. A successful upsert acknowledges this snapshot
+    // without asking PostgREST to send it back.
+    const { error } = await client.from('user_bookmarks').upsert(
+        {
+            categories: categories as unknown as Json,
+            trash: trash as unknown as Json,
+            updated_at: new Date().toISOString(),
+            user_id: userId,
+        },
+        { onConflict: 'user_id' }
+    );
 
     if (error !== null) {
         throw new ApiError('Bookmarks could not be saved.', 502);
     }
 
-    return {
-        categories: validateBookmarkTree(data.categories),
-        trash: validateBookmarkTrash(data.trash),
-    };
+    return { categories, trash };
 };
